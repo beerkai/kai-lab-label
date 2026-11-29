@@ -1,0 +1,47 @@
+# Elle tetiklenen ekran görüntüsü iş akışı. Ana Build iş akışına dokunmaz.
+name: Screenshots
+
+on:
+  workflow_dispatch:
+  # İlk PR'da ve bu dosyalar değişince de çalışsın (main'de workflow_dispatch yokken tetiklemek için).
+  # Ana Build iş akışına dokunmaz; yalnızca ekran görüntüsü dosyaları değişirse ek job açılır.
+  pull_request:
+    paths:
+      - ".github/workflows/screenshots.yml"
+      - "scripts/screenshots.sh"
+      - "scripts/dmg-background.swift"
+      - "scripts/make-icon.swift"
+      - "scripts/make-icon.sh"
+      - "Sources/KaiLabel/**"
+      - "Sources/LabelRender/**"
+      - "Sources/LabelCore/**"
+      - "Resources/**"
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Swift sürümü
+        run: swift --version
+
+      - name: .app derle ve paketle
+        run: |
+          chmod +x scripts/bundle.sh scripts/screenshots.sh
+          scripts/bundle.sh "1.0.0" "${{ github.run_number }}"
+
+      - name: Ekran görüntüleri
+        run: scripts/screenshots.sh "$GITHUB_WORKSPACE/screenshots-out"
+
+      - name: Artifact yükle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kai-lab-label-screens
+          path: |
+            screenshots-out/*
+          if-no-files-found: warn

@@ -1,0 +1,71 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Swift sürümü
+        run: swift --version
+
+      - name: Testler
+        run: swift test
+
+      - name: Sürüm bilgisi
+        id: ver
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=1.0.0-dev.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: .app derle ve paketle
+        run: |
+          chmod +x scripts/bundle.sh
+          scripts/bundle.sh "${{ steps.ver.outputs.version }}" "${{ github.run_number }}"
+
+      - name: DMG
+        run: |
+          chmod +x scripts/make-dmg.sh
+          scripts/make-dmg.sh "${{ steps.ver.outputs.version }}"
+
+      - name: Artifact yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: KaiLabel-${{ steps.ver.outputs.version }}
+          path: |
+            dist/KaiLabel-*.zip
+            dist/KaiLabel-*.dmg
+          if-no-files-found: error
+
+      - name: Sürüm notu
+        id: notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          note="docs/release-notes/${GITHUB_REF_NAME}.md"
+          if [[ ! -f "$note" ]]; then
+            mkdir -p docs/release-notes
+            printf '%s\n' "${GITHUB_REF_NAME}" > "$note"
+          fi
+          echo "path=$note" >> "$GITHUB_OUTPUT"
+
+      - name: GitHub Release (sadece v* etiketlerinde)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/KaiLabel-*.zip
+            dist/KaiLabel-*.dmg
+          body_path: ${{ steps.notes.outputs.path }}
