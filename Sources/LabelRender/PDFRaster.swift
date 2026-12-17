@@ -1,5 +1,6 @@
 import Foundation
 import CoreGraphics
+import LabelCore
 
 /// PDF sayfasının görünen ölçüsü. Crop box ve `/Rotate` uygulanmış hâlidir.
 public struct PDFPageInfo: Equatable {

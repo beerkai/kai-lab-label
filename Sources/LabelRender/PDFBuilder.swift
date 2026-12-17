@@ -79,7 +79,7 @@ public enum PDFBuilder {
             if payload.isEmpty || payload.last != 0x0A { payload.append(0x0A) }
             var dict = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 \(fmt(page.width)) \(fmt(page.height))]"
             if let crop = page.crop {
-                dict += " /CropBox [\(fmt(Double(crop.minX))) \(fmt(Double(crop.minY))) \(fmt(Double(crop.maxX))) \(fmt(Double(crop.maxY)))]
+                dict += " /CropBox [\(fmt(Double(crop.minX))) \(fmt(Double(crop.minY))) \(fmt(Double(crop.maxX))) \(fmt(Double(crop.maxY)))]"
             }
             if page.rotate != 0 { dict += " /Rotate \(page.rotate)" }
             dict += " /Contents \(contentID) 0 R"
