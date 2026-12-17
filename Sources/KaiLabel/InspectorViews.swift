@@ -190,6 +190,11 @@ extension ElementInspector {
                 .font(Theme.Typo.caption)
                 .foregroundStyle(Theme.textSecondary)
         }
+        Button("90° döndür") {
+            var copy = img
+            copy.quarterTurn.toggle()
+            element.content = .image(copy)
+        }
         if pages > 1 {
             Stepper(value: Binding(
                 get: { img.pageIndex },
@@ -209,11 +214,6 @@ extension ElementInspector {
         Text("Beyaz kenarı atar, kalanı etikete sığdırır.")
             .font(Theme.Typo.caption)
             .foregroundStyle(Theme.textSecondary)
-        Button("90° döndür") {
-            var copy = img
-            copy.quarterTurn.toggle()
-            element.content = .image(copy)
-        }
         if let info = PDFPages.info(img.data, page: img.pageIndex) {
             let page = PDFPlacement.Size(width: info.displayWidthMM, height: info.displayHeightMM)
             let label = PDFPlacement.Size(width: model.document.widthMM, height: model.document.heightMM)
@@ -363,6 +363,22 @@ struct LabelSetupForm: View {
     var body: some View {
         Form {
             Section("Etiket") {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Baskı türü")
+                        .font(Theme.Typo.label)
+                    Picker("Baskı türü", selection: $model.document.printSettings.media) {
+                        ForEach(PrintMedia.allCases, id: \.self) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    Text("PPLA: değişince bir kez gönderilir.")
+                        .font(Theme.Typo.caption)
+                        .foregroundStyle(Theme.textSecondary)
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Baskı türü")
                 TextField("Ad", text: $model.document.name)
                 Text(LabelSizePreset.matching(widthMM: model.document.widthMM, heightMM: model.document.heightMM)?.name ?? "Özel ölçü")
                     .font(Theme.Typo.bodySemibold)
@@ -402,22 +418,6 @@ struct LabelSetupForm: View {
             }
 
             Section("Baskı") {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Baskı türü")
-                        .font(Theme.Typo.label)
-                    Picker("Baskı türü", selection: $model.document.printSettings.media) {
-                        ForEach(PrintMedia.allCases, id: \.self) { mode in
-                            Text(mode.title).tag(mode)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    Text("PPLA: değişince bir kez gönderilir.")
-                        .font(Theme.Typo.caption)
-                        .foregroundStyle(Theme.textSecondary)
-                }
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel("Baskı türü")
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Koyuluk: \(model.document.printSettings.density)")
                         .font(Theme.Typo.label)
