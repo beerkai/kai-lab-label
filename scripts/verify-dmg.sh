@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 OUT_DIR="${1:-screenshots-out}"
-VERSION="${2:-1.0.0}"
+VERSION="${2:-1.1.0}"
 mkdir -p "$OUT_DIR"
 INFO="$OUT_DIR/dmg-info.txt"
 
