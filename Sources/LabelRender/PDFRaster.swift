@@ -235,8 +235,7 @@ public enum PDFRaster {
         guard rect.width > 0.5, rect.height > 0.5 else { return nil }
         let angle = normalizedAngle(page.rotationAngle + extraRotate)
         ctx.saveGState()
-        // Bağlamın orijini sol alt, y yukarı. Satır 0 bellekten okununca görüntünün üstü olsun diye
-        // çizimden sonra satır çevrilir; dönüş kutuyu hedef piksellere gerer.
+        // Bağlamın orijini sol alt, y yukarı. Bu bitmap'te bellek satır 0 sayfanın üstüne denk gelir.
         switch angle {
         case 90:
             ctx.translateBy(x: CGFloat(width), y: 0)
@@ -260,9 +259,8 @@ public enum PDFRaster {
         let bytesPerRow = ctx.bytesPerRow
         let source = raw.assumingMemoryBound(to: UInt8.self)
         var out = [UInt8](repeating: 255, count: width * height)
-        // Bitmap satır 0 bağlamın üstüdür (yukarı). Çıkış satır 0 = sayfanın üstü.
         for y in 0..<height {
-            let row = (height - 1 - y) * bytesPerRow
+            let row = y * bytesPerRow
             for x in 0..<width {
                 out[y * width + x] = source[row + x]
             }
