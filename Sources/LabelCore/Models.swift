@@ -235,6 +235,8 @@ public struct PrintSettings: Codable, Equatable {
     public var gwZeroIsBlack: Bool
     /// Gri → siyah/beyaz eşiği (0…255). Küçük değer = daha az siyah.
     public var threshold: Int
+    /// Ribonlu (termal transfer) veya direkt termal. Eski şablonlarda yoksa ribonlu.
+    public var media: PrintMedia
 
     public init(
         density: Int = 8,
@@ -245,7 +247,8 @@ public struct PrintSettings: Codable, Equatable {
         topFirst: Bool = true,
         useCRLF: Bool = true,
         gwZeroIsBlack: Bool = true,
-        threshold: Int = 128
+        threshold: Int = 128,
+        media: PrintMedia = .ribbon
     ) {
         self.density = density
         self.speed = speed
@@ -256,6 +259,28 @@ public struct PrintSettings: Codable, Equatable {
         self.useCRLF = useCRLF
         self.gwZeroIsBlack = gwZeroIsBlack
         self.threshold = threshold
+        self.media = media
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case density, speed, copies, offsetXmm, offsetYmm, topFirst, useCRLF, gwZeroIsBlack, threshold, media
+    }
+
+    /// `media` yoksa ribonlu. Eski `.kailabel` dosyaları böyle açılır.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            density: try c.decodeIfPresent(Int.self, forKey: .density) ?? 8,
+            speed: try c.decodeIfPresent(Int.self, forKey: .speed) ?? 3,
+            copies: try c.decodeIfPresent(Int.self, forKey: .copies) ?? 1,
+            offsetXmm: try c.decodeIfPresent(Double.self, forKey: .offsetXmm) ?? 0,
+            offsetYmm: try c.decodeIfPresent(Double.self, forKey: .offsetYmm) ?? 0,
+            topFirst: try c.decodeIfPresent(Bool.self, forKey: .topFirst) ?? true,
+            useCRLF: try c.decodeIfPresent(Bool.self, forKey: .useCRLF) ?? true,
+            gwZeroIsBlack: try c.decodeIfPresent(Bool.self, forKey: .gwZeroIsBlack) ?? true,
+            threshold: try c.decodeIfPresent(Int.self, forKey: .threshold) ?? 128,
+            media: try c.decodeIfPresent(PrintMedia.self, forKey: .media) ?? .ribbon
+        )
     }
 }
 
@@ -425,21 +450,52 @@ public struct ImageContent: Codable, Equatable {
     public var tone: ImageTone
     /// 0…255. Küçük değer daha az siyah.
     public var threshold: Int
+    /// PDF sayfası, 0 tabanlı. Tek sayfalık dosyada 0.
+    public var pageIndex: Int
+    /// Çok sayfalı PDF: her sayfa ayrı bir etiket.
+    public var printAllPages: Bool
+    /// Beyaz kenarı at, kalanı etikete sığdır. A4 üzerindeki kargo etiketi için.
+    public var cropToContent: Bool
+    /// Sayfayı kutuya sığdırmadan önce 90° çevir. Etiket ölçüsü değişmez.
+    public var quarterTurn: Bool
 
-    public init(data: Data, tone: ImageTone = .threshold, threshold: Int = 128) {
+    public init(
+        data: Data,
+        tone: ImageTone = .threshold,
+        threshold: Int = 128,
+        pageIndex: Int = 0,
+        printAllPages: Bool = false,
+        cropToContent: Bool = false,
+        quarterTurn: Bool = false
+    ) {
         self.data = data
         self.tone = tone
         self.threshold = threshold
+        self.pageIndex = pageIndex
+        self.printAllPages = printAllPages
+        self.cropToContent = cropToContent
+        self.quarterTurn = quarterTurn
     }
 
-    private enum CodingKeys: String, CodingKey { case data, tone, threshold }
+    /// Yeni dosya. PDF için varsayılan ton eşiktir; dithering kullanıcı seçerse kalır.
+    public static func imported(_ data: Data) -> ImageContent {
+        ImageContent(data: data, tone: .threshold, threshold: 128)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case data, tone, threshold, pageIndex, printAllPages, cropToContent, quarterTurn
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
             data: try c.decodeIfPresent(Data.self, forKey: .data) ?? Data(),
             tone: try c.decodeIfPresent(ImageTone.self, forKey: .tone) ?? .threshold,
-            threshold: try c.decodeIfPresent(Int.self, forKey: .threshold) ?? 128
+            threshold: try c.decodeIfPresent(Int.self, forKey: .threshold) ?? 128,
+            pageIndex: try c.decodeIfPresent(Int.self, forKey: .pageIndex) ?? 0,
+            printAllPages: try c.decodeIfPresent(Bool.self, forKey: .printAllPages) ?? false,
+            cropToContent: try c.decodeIfPresent(Bool.self, forKey: .cropToContent) ?? false,
+            quarterTurn: try c.decodeIfPresent(Bool.self, forKey: .quarterTurn) ?? false
         )
     }
 }

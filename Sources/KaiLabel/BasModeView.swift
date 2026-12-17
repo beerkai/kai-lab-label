@@ -41,6 +41,8 @@ struct EmptyTemplatesView: View {
             HStack(spacing: Theme.Space.s10) {
                 Button("Yeni şablon") { model.newTemplate() }
                     .buttonStyle(AccentButtonStyle())
+                Button("Kargo etiketi (PDF)") { model.newCargoTemplate(.shipping100x150) }
+                    .buttonStyle(SecondaryButtonStyle())
                 Button("Test deseni bas") { model.printTestPattern() }
                     .buttonStyle(SecondaryButtonStyle())
                     .disabled(model.isPrinting || model.selectedQueue == nil)

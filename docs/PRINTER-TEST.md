@@ -136,3 +136,13 @@ v0.1.5’te bitişik HEX basıldı. Aşağıdakiler kodda durur; normal yol değ
       hız aralığı, `U`/`xa`, `q` ≤ 832 sonuçları.
 - [ ] Varsayılanlar değiştiyse (`gwZeroIsBlack`, `useCRLF`, `speed`) kodda güncelle (ayrı küçük commit, `TASK-01: …`).
 - [ ] `docs/PPLB-NOTES.md`'deki ✅ işaretlerini güncelle.
+
+## 14. v1.1.0 — baskı türü ve kargo PDF (gerçek yazıcı)
+
+KI7 yazıcının E2PROM ayarıdır. Yanlış tür (ribon beklenirken ribon yok) her iki LED'i yakıp baskıyı durdurabilir. Kılavuz, baud komutunun güç döngüsü istediğini söyler; KI7 için bunu ayrıca dene.
+
+- [ ] Şablon **Ribonlu**, ribon takılı. İlk PPLA baskının hex dökümünde iş `02 4B 49 37 31 0D` (`KI71`) ile başlar, ardından mevcut `IAF` grafiği gelir. Aynı türle ikinci baskıda KI **yok**.
+- [ ] **Direkt termal** yap, ribonu çıkar, direkt termal etiket tak. İlk baskı `02 4B 49 37 30 0D` (`KI70`) ile başlar. Koyuluk ve hızı ayrıca not et; ribonlu ayar direkt termalde koyu veya soluk kalabilir.
+- [ ] Konsol **Direkt termal (KI70)** ve **Ribonlu (KI71)** tek başına gönderilince yazıcı hata vermeden türü değiştiriyor mu, yoksa kapat-aç mı istiyor?
+- [ ] 100×150 mm stokta bir kargo PDF'i. Kenarlar kayık mı, barkod çizgileri 1-2 dot ve okunuyor mu? 100×100 için aynı hiza kontrolü.
+- [ ] A4 sayfadaki etiket: **İçeriğe kırp** açıkken beyaz kenar gidiyor mu, barkod eğilmeden etikete sığıyor mu?

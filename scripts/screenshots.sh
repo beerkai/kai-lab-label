@@ -13,7 +13,7 @@ BIN="$APP/Contents/MacOS/KaiLabel"
 if [[ ! -x "$BIN" ]]; then
   echo "▶︎ Uygulama yok, derleniyor…"
   chmod +x scripts/bundle.sh
-  scripts/bundle.sh "${VERSION:-1.0.0}" "${BUILD:-1}"
+  scripts/bundle.sh "${VERSION:-1.1.0}" "${BUILD:-1}"
 fi
 
 xattr -cr "$APP" 2>/dev/null || true
@@ -123,7 +123,7 @@ fi
 echo "▶︎ Üretilen dosyalar:"
 ls -la "$OUT"
 fail=0
-for f in bas.png tasarla.png oge.png alanlar.png etiket.png barkod.png toplu-bas.png urun-secici.png bas-1024.png tasarla-1024.png bas-dark.png tasarla-dark.png alanlar-dark.png etiket-dark.png urun-secici-dark.png bas-dark-1024.png tasarla-dark-1024.png popover-1024.png hizli-bas.png katalog.png katalog-dark.png sekil.png sekil-dark.png gecmis.png gecmis-dark.png kalibrasyon-boy.png kalibrasyon-bosluk.png kalibrasyon-ofset.png kalibrasyon-koyuluk.png kalibrasyon-gelismis.png sablon-klasor.png sablon-klasor-dark.png kisayol.png kisayol-dark.png hakkinda.png hakkinda-dark.png yenilikler.png yenilikler-dark.png onboarding.png onboarding-dark.png dmg.png; do
+for f in bas.png tasarla.png oge.png alanlar.png etiket.png barkod.png toplu-bas.png urun-secici.png bas-1024.png tasarla-1024.png bas-dark.png tasarla-dark.png alanlar-dark.png etiket-dark.png urun-secici-dark.png bas-dark-1024.png tasarla-dark-1024.png popover-1024.png hizli-bas.png katalog.png katalog-dark.png sekil.png sekil-dark.png gecmis.png gecmis-dark.png kalibrasyon-boy.png kalibrasyon-bosluk.png kalibrasyon-ofset.png kalibrasyon-koyuluk.png kalibrasyon-gelismis.png sablon-klasor.png sablon-klasor-dark.png kisayol.png kisayol-dark.png hakkinda.png hakkinda-dark.png yenilikler.png yenilikler-dark.png onboarding.png onboarding-dark.png dmg.png kargo-etiket.png baski-turu.png konsol.png; do
   if [[ -f "$OUT/$f" ]]; then
     sz=$(wc -c < "$OUT/$f" | tr -d ' ')
     echo "$f $sz bytes"
@@ -150,7 +150,7 @@ fi
 # DMG, eksik kare olsa da üretilir ve artifakta girer. Eksik kare işi yine düşürür.
 echo "▶︎ DMG doğrulanıyor…"
 chmod +x scripts/verify-dmg.sh
-if ! scripts/verify-dmg.sh "$OUT" "1.0.0"; then
+if ! scripts/verify-dmg.sh "$OUT" "1.1.0"; then
   echo "DMG doğrulaması başarısız" >&2
   fail=1
 fi

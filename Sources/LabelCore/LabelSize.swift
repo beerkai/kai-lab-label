@@ -22,16 +22,40 @@ public struct LabelSizePreset: Equatable, Identifiable, Sendable {
         heightMM: 50
     )
 
+    /// Navlungo HepsiJet `zpl`: 10×15 cm PDF.
+    public static let shipping100x150 = LabelSizePreset(
+        id: "100x150",
+        name: "100 × 150 mm",
+        widthMM: 100,
+        heightMM: 150
+    )
+
+    /// Navlungo HepsiJet `zpl-10`: 10×10 cm PDF.
+    public static let shipping100x100 = LabelSizePreset(
+        id: "100x100",
+        name: "100 × 100 mm",
+        widthMM: 100,
+        heightMM: 100
+    )
+
     public static let all: [LabelSizePreset] = [
         .bobin50,
+        .shipping100x150,
+        .shipping100x100,
         LabelSizePreset(id: "100x50", name: "100 × 50 mm", widthMM: 100, heightMM: 50),
         LabelSizePreset(id: "58x40", name: "58 × 40 mm", widthMM: 58, heightMM: 40),
         LabelSizePreset(id: "50x30", name: "50 × 30 mm", widthMM: 50, heightMM: 30),
         LabelSizePreset(id: "40x25", name: "40 × 25 mm", widthMM: 40, heightMM: 25)
     ]
 
+    public var isShipping: Bool { id == "100x150" || id == "100x100" }
+
     public static func matching(widthMM: Double, heightMM: Double) -> LabelSizePreset? {
         all.first { abs($0.widthMM - widthMM) < 0.05 && abs($0.heightMM - heightMM) < 0.05 }
+    }
+
+    public static func shipping(widthMM: Double, heightMM: Double) -> Bool {
+        matching(widthMM: widthMM, heightMM: heightMM)?.isShipping == true
     }
 }
 
@@ -45,6 +69,16 @@ public extension LabelDocument {
             name: name,
             widthMM: LabelSizePreset.bobin50.widthMM,
             heightMM: LabelSizePreset.bobin50.heightMM,
+            gapMM: defaultGapMM
+        )
+    }
+
+    /// Boş kargo şablonu. PDF sonradan tam sayfa yerleşir. Baskı türü ribonludur.
+    static func cargoTemplate(_ preset: LabelSizePreset = .shipping100x150) -> LabelDocument {
+        LabelDocument(
+            name: "Kargo etiketi (PDF)",
+            widthMM: preset.widthMM,
+            heightMM: preset.heightMM,
             gapMM: defaultGapMM
         )
     }

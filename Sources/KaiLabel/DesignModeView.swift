@@ -61,6 +61,7 @@ struct ElementListView: View {
                     Button { model.add(.barcode) } label: { Label("Barkod", systemImage: "barcode") }
                     Button { model.add(.qr) } label: { Label("QR Kod", systemImage: "qrcode") }
                     Button { model.addImage() } label: { Label("Görsel…", systemImage: "photo") }
+                    Button { model.addCargoPDF() } label: { Label("Kargo etiketi (PDF)…", systemImage: "doc") }
                     Divider()
                     Button { model.add(.line) } label: { Label("Çizgi", systemImage: "line.diagonal") }
                     Button { model.addShape(.rectangle) } label: { Label("Dikdörtgen", systemImage: "rectangle") }

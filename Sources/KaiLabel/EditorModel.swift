@@ -227,6 +227,8 @@ final class EditorModel: ObservableObject {
     @Published var batchRowID: UUID?
     private var suppressBatch = true
     private var printTask: Task<Void, Never>?
+    /// Bu oturumda yazıcı kuyruğuna son giden PPLA baskı türü. PPLB'ye yazılmaz.
+    private var transferSession = PPLATransferSession()
     /// Toplu basım bitene kadar `runPrint` bayrağı indirmesin.
     private var batchHold = false
 
@@ -362,19 +364,29 @@ final class EditorModel: ObservableObject {
         if let svg = UTType(filenameExtension: "svg") { types.append(svg) }
         panel.allowedContentTypes = types
         guard panel.runModal() == .OK, let url = panel.url, let data = try? Data(contentsOf: url) else { return }
+        let baseName = url.deletingPathExtension().lastPathComponent
         if let id = selection, let i = document.elements.firstIndex(where: { $0.id == id }),
            case .image(var img) = document.elements[i].content {
             img.data = data
+            img.pageIndex = 0
+            if ImageKind.isPDF(data) {
+                img.tone = .threshold
+                img.quarterTurn = prefersQuarterTurn(for: data)
+            }
             undoAction = "Görsel"
             document.elements[i].content = .image(img)
-            document.elements[i].name = url.deletingPathExtension().lastPathComponent
+            document.elements[i].name = baseName
             undoAction = "Düzenle"
             return
         }
+        if ImageKind.isPDF(data) {
+            placePDF(data, name: baseName)
+            return
+        }
         let el = LabelElement(
-            name: url.deletingPathExtension().lastPathComponent,
+            name: baseName,
             frame: MMRect(x: 5, y: 5, width: 30, height: 30),
-            content: .image(ImageContent(data: data))
+            content: .image(ImageContent.imported(data))
         )
         undoAction = "Ekle"
         document.elements.append(el)
@@ -606,6 +618,88 @@ final class EditorModel: ObservableObject {
         guard let r = library.create(doc) else { status = "Şablon oluşturulamadı"; return }
         load(doc: r.doc, url: r.url)
         mode = .design
+    }
+
+    /// Boş 100×150 veya 100×100 kargo şablonu. PDF tuvale bırakılınca tam sayfa oturur.
+    @discardableResult
+    func newCargoTemplate(_ preset: LabelSizePreset) -> Bool {
+        let doc = LabelDocument.cargoTemplate(preset)
+        guard let r = library.create(doc) else { status = "Şablon oluşturulamadı"; return false }
+        load(doc: r.doc, url: r.url)
+        mode = .design
+        status = "PDF'i tuvale bırak"
+        return true
+    }
+
+    /// Kargo PDF'i seç. Açık şablon 100×150 veya 100×100 değilse yeni 100×150 açılır.
+    func addCargoPDF() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.pdf]
+        guard panel.runModal() == .OK, let url = panel.url, let data = try? Data(contentsOf: url), ImageKind.isPDF(data) else { return }
+        if !LabelSizePreset.shipping(widthMM: document.widthMM, heightMM: document.heightMM) {
+            guard newCargoTemplate(.shipping100x150) else { return }
+        }
+        placePDF(data, name: url.deletingPathExtension().lastPathComponent)
+    }
+
+    /// Finder'dan bırakılan dosyalar. PDF kargo etiketine tam sayfa yerleşir.
+    @discardableResult
+    func importDroppedFiles(_ urls: [URL], ontoCanvas: Bool) -> Bool {
+        var handled = false
+        for url in urls {
+            let ext = url.pathExtension.lowercased()
+            if ext == "pdf" {
+                guard let data = try? Data(contentsOf: url), ImageKind.isPDF(data) else { continue }
+                let name = url.deletingPathExtension().lastPathComponent
+                if !ontoCanvas, !LabelSizePreset.shipping(widthMM: document.widthMM, heightMM: document.heightMM) {
+                    guard newCargoTemplate(.shipping100x150) else { continue }
+                }
+                placePDF(data, name: name.isEmpty ? "Kargo etiketi" : name)
+                handled = true
+            } else if !ontoCanvas, let imported = library.importFile(url) {
+                loadTemplate(TemplateItem(url: imported.url, document: imported.doc, modified: Date()))
+                handled = true
+            }
+        }
+        if !handled, urls.contains(where: { $0.pathExtension.lowercased() == "pdf" }) {
+            status = "PDF okunamadı"
+        }
+        return handled
+    }
+
+    /// PDF'i etikete yerleştirir. Kargo ölçüsünde veya sayfa büyükse çerçeve tam sayfadır.
+    func placePDF(_ data: Data, name: String) {
+        let label = PDFPlacement.Size(width: document.widthMM, height: document.heightMM)
+        let info = PDFPages.info(data, page: 0)
+        let page = PDFPlacement.Size(
+            width: info?.displayWidthMM ?? label.width,
+            height: info?.displayHeightMM ?? label.height
+        )
+        let cargo = LabelSizePreset.shipping(widthMM: label.width, heightMM: label.height)
+        var image = ImageContent.imported(data)
+        image.quarterTurn = PDFPlacement.prefersQuarterTurn(page: page, label: label)
+        let element = LabelElement(
+            name: name,
+            frame: PDFPlacement.frame(pageMM: page, labelMM: label, cargoLabel: cargo),
+            content: .image(image)
+        )
+        undoAction = "Ekle"
+        document.elements.append(element)
+        undoAction = "Düzenle"
+        selectOnly(element.id)
+        mode = .design
+        let pages = PDFPages.pageCount(data)
+        if pages > 1 {
+            status = "\(pages) sayfa. Bir sayfa seç veya her sayfayı ayrı etiket bas."
+        }
+    }
+
+    private func prefersQuarterTurn(for data: Data) -> Bool {
+        guard let info = PDFPages.info(data, page: 0) else { return false }
+        return PDFPlacement.prefersQuarterTurn(
+            page: PDFPlacement.Size(width: info.displayWidthMM, height: info.displayHeightMM),
+            label: PDFPlacement.Size(width: document.widthMM, height: document.heightMM)
+        )
     }
 
     /// Ekran görüntüsü: belgeyi kaydetmeden değiştir (dosyanın üzerine yazma).
@@ -1076,12 +1170,20 @@ final class EditorModel: ObservableObject {
         applyingLanguageSuggestion = false
     }
 
-    private func encodeJob(_ labels: [(bitmap: MonoBitmap, copies: Int)], doc: LabelDocument) -> Data {
+    /// PPLB komut biçimi aynı kalır. PPLA'da KI, grafik indirmesinden önce ve yalnızca tür değişince eklenir.
+    private func encodeJob(_ labels: [(bitmap: MonoBitmap, copies: Int)], doc: LabelDocument, queue: String?) -> (data: Data, mediaToCommit: (String, PrintMedia)?) {
         switch printerLanguage {
         case .pplb:
-            return PPLBEncoder(settings: doc.printSettings).job(labels, setup: pplbSetup(doc))
+            return (PPLBEncoder(settings: doc.printSettings).job(labels, setup: pplbSetup(doc)), nil)
         case .ppla:
-            return PPLAEncoder(imageFormat: pplaImageFormat).job(labels, setup: pplaSetup(doc))
+            let job = PPLAEncoder(imageFormat: pplaImageFormat).job(labels, setup: pplaSetup(doc))
+            let media = doc.printSettings.media
+            guard let queue else {
+                return (PPLATransferSession.prefix(job, with: media.pplaCommand), nil)
+            }
+            let command = transferSession.commandIfNeeded(printerID: queue, media: media)
+            let commit: (String, PrintMedia)? = command == nil ? nil : (queue, media)
+            return (PPLATransferSession.prefix(job, with: command), commit)
         }
     }
 
@@ -1222,29 +1324,40 @@ final class EditorModel: ObservableObject {
             }
         }
         do {
+            let pagePlan = pdfPagesToPrint(doc)
+            let total = count * pagePlan.count
             var labels: [(bitmap: MonoBitmap, copies: Int)] = []
             let now = Date()
+            var step = 0
             for i in 0..<count {
                 if Task.isCancelled { status = "İptal edildi"; return }
-                let ctx = TemplateContext(
-                    values: values, counter: start + i, date: now, dateOffsetDays: dateOffset,
-                    sequence: i + 1, quantity: count
-                )
-                let out = try renderer.render(doc, context: ctx)
-                labels.append((out.mono, doc.printSettings.copies))
-                printProgress = (i + 1, count)
-                await Task.yield() // arayüz ilerlemeyi çizebilsin
+                for page in pagePlan {
+                    if Task.isCancelled { status = "İptal edildi"; return }
+                    let ctx = TemplateContext(
+                        values: values, counter: start + i, date: now, dateOffsetDays: dateOffset,
+                        sequence: i + 1, quantity: count
+                    )
+                    let out = try renderer.render(doc, context: ctx, pdfPage: page)
+                    labels.append((out.mono, doc.printSettings.copies))
+                    step += 1
+                    printProgress = (step, total)
+                    await Task.yield()
+                }
             }
-            let data = encodeJob(labels, doc: doc)
+            let encoded = encodeJob(labels, doc: doc, queue: queue)
+            let data = encoded.data
 
+            let labelTotal = max(count, labels.count)
             if VirtualPrinter.isVirtual(queue) {
-                guard saveVirtual(data, firstLabel: labels.first?.bitmap, templateName: doc.name, dpi: doc.dpi, summary: "\(count) etiket") else { return }
-                printSucceeded(doc: doc, count: count, start: start, path: path, form: form)
+                guard saveVirtual(data, firstLabel: labels.first?.bitmap, templateName: doc.name, dpi: doc.dpi, summary: "\(labelTotal) etiket") else { return }
+                commitMedia(encoded.mediaToCommit)
+                printSucceeded(doc: doc, count: count, printed: labelTotal, start: start, path: path, form: form)
             } else {
                 status = "Gönderiliyor…"
                 let accepted = await deliver(data, to: queue)
                 if accepted {
-                    printSucceeded(doc: doc, count: count, start: start, path: path, form: form)
+                    commitMedia(encoded.mediaToCommit)
+                    printSucceeded(doc: doc, count: count, printed: labelTotal, start: start, path: path, form: form)
                 }
             }
         } catch {
@@ -1252,7 +1365,26 @@ final class EditorModel: ObservableObject {
         }
     }
 
-    private func printSucceeded(doc: LabelDocument, count: Int, start: Int, path: String?, form: [String: String]) {
+    private func commitMedia(_ pending: (String, PrintMedia)?) {
+        guard let pending else { return }
+        transferSession.noteSent(printerID: pending.0, media: pending.1)
+    }
+
+    /// Çok sayfalı PDF'de her sayfa bir etikettir. Bayrak kapalıysa seçili sayfa basılır.
+    private func pdfPagesToPrint(_ doc: LabelDocument) -> [Int?] {
+        let image = doc.elements.compactMap { element -> ImageContent? in
+            guard !element.isHidden, case .image(let image) = element.content, ImageKind.isPDF(image.data), image.printAllPages else {
+                return nil
+            }
+            return image
+        }.first
+        guard let image else { return [nil] }
+        let pages = PDFPlacement.pages(count: PDFPages.pageCount(image.data), selected: image.pageIndex, allPages: true)
+        if pages.count < 2 { return [nil] }
+        return pages.map { Optional($0) }
+    }
+
+    private func printSucceeded(doc: LabelDocument, count: Int, printed: Int, start: Int, path: String?, form: [String: String]) {
         if doc.usesCounter { counterStart = start + count }
         if let path {
             printState.record(PrintRecord(
@@ -1266,7 +1398,7 @@ final class EditorModel: ObservableObject {
             saveState()
         }
         if mode == .quick { persistQuick() }
-        lastSentCount = count
+        lastSentCount = printed
         Task { [weak self] in
             try? await Task.sleep(nanoseconds: 2_500_000_000)
             self?.lastSentCount = nil
@@ -1330,7 +1462,7 @@ final class EditorModel: ObservableObject {
     func exportPRN() {
         let doc = document
         guard let out = try? renderer.render(doc, context: templateContext(counter: counterStart)) else { return }
-        let data = encodeJob([(out.mono, 1)], doc: doc)
+        let data = encodeJob([(out.mono, 1)], doc: doc, queue: nil).data
         let panel = NSSavePanel()
         panel.nameFieldStringValue = doc.name + ".prn"
         guard panel.runModal() == .OK, let url = panel.url else { return }
@@ -1770,7 +1902,7 @@ final class EditorModel: ObservableObject {
             status = PrinterError.noPrinterSelected.localizedDescription
             return
         }
-        let pattern = CalibrationPattern.document(
+        var pattern = CalibrationPattern.document(
             widthMM: document.widthMM,
             heightMM: document.heightMM,
             gapMM: document.gapMM,
@@ -1778,6 +1910,7 @@ final class EditorModel: ObservableObject {
             offsetXmm: document.printSettings.offsetXmm,
             offsetYmm: document.printSettings.offsetYmm
         )
+        pattern.printSettings.media = document.printSettings.media
         isPrinting = true
         printProgress = (0, 1)
         status = "Kalibrasyon deseni…"
@@ -1994,6 +2127,24 @@ final class EditorModel: ObservableObject {
         }
         try? catalog.save()
         status = "Katalog içe aktarıldı"
+    }
+
+    func prepareCargoSnapshot() {
+        var doc = LabelDocument.cargoTemplate(.shipping100x150)
+        doc.printSettings.media = .ribbon
+        let pdf = PDFBuilder.cargoSample()
+        doc.elements = [
+            LabelElement(
+                name: "Kargo etiketi",
+                frame: MMRect(x: 0, y: 0, width: doc.widthMM, height: doc.heightMM),
+                content: .image(ImageContent.imported(pdf))
+            )
+        ]
+        replaceDocumentForSnapshot(doc)
+        mode = .design
+        showMonoPreview = true
+        inspectorTab = "Öğe"
+        if let id = doc.elements.first?.id { selectOnly(id) }
     }
 
     func prepareShapeSnapshot() {

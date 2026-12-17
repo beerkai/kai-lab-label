@@ -196,8 +196,25 @@ enum WindowSnapshot {
         try await captureStudio(to: dir, window: window, model: model, dark: true)
 
         model.setAppearanceForSnapshot(.light)
-        model.mode = .print
         model.snapshotShowsPrinterPopover = false
+        model.snapshotPage = nil
+        window.setContentSize(wideSize)
+        window.center()
+        model.prepareCargoSnapshot()
+        try await settle(900_000_000)
+        try write(window, to: dir.appendingPathComponent("kargo-etiket.png"))
+        fputs("snapshot: wrote kargo-etiket.png\n", stderr)
+        model.inspectorTab = "Etiket"
+        model.selection = nil
+        try await settle(500_000_000)
+        try write(window, to: dir.appendingPathComponent("baski-turu.png"))
+        fputs("snapshot: wrote baski-turu.png\n", stderr)
+        model.showSnapshot(.console)
+        try await settle(600_000_000)
+        try write(window, to: dir.appendingPathComponent("konsol.png"))
+        fputs("snapshot: wrote konsol.png\n", stderr)
+        model.snapshotPage = nil
+        model.mode = .print
         try await settle(300_000_000)
     }
 

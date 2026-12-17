@@ -28,7 +28,8 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
           else
-            echo "version=1.0.0-dev.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+            version=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
+            echo "version=${version}" >> "$GITHUB_OUTPUT"
           fi
 
       - name: .app derle ve paketle

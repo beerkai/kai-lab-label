@@ -34,7 +34,11 @@ struct TemplateGalleryView: View {
                     .font(Theme.Typo.sectionTitle)
                     .foregroundStyle(Theme.textPrimary)
                 Spacer()
-                Button { model.newTemplate() } label: {
+                Menu {
+                    Button("Yeni şablon") { model.newTemplate() }
+                    Button("Kargo etiketi (PDF) · 100×150") { model.newCargoTemplate(.shipping100x150) }
+                    Button("Kargo etiketi (PDF) · 100×100") { model.newCargoTemplate(.shipping100x100) }
+                } label: {
                     Image(systemName: "plus")
                         .font(Theme.Typo.bodySemibold)
                         .foregroundStyle(Theme.textPrimary)
@@ -42,9 +46,11 @@ struct TemplateGalleryView: View {
                         .background(RoundedRectangle(cornerRadius: Theme.Radius.input).fill(Theme.surface))
                         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.input).stroke(Theme.border, lineWidth: 1))
                 }
-                .buttonStyle(.plain)
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
                 .accessibilityLabel("Yeni şablon")
-                .help("Yeni şablon (Tasarla moduna geçer)")
+                .help("Yeni şablon veya kargo etiketi")
             }
             .columnHeaderRow()
             .padding(.bottom, Theme.Space.s8)
@@ -91,14 +97,7 @@ struct TemplateGalleryView: View {
             }
         }
         .dropDestination(for: URL.self) { urls, _ in
-            var imported = false
-            for url in urls {
-                if let r = library.importFile(url) {
-                    model.loadTemplate(TemplateItem(url: r.url, document: r.doc, modified: Date()))
-                    imported = true
-                }
-            }
-            return imported
+            model.importDroppedFiles(urls, ontoCanvas: false)
         } isTargeted: { dropTargeted = $0 }
         .focusable()
         .focusEffectDisabled()
