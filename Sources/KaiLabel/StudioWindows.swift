@@ -40,8 +40,9 @@ struct SnapshotStage: View {
         case .dmg:
             DMGPreview()
         case .console:
-            RawConsoleView(preset: 0)
-                .background(Theme.background)
+            StudioSheet(maxWidth: 720, fill: false) {
+                RawConsoleView(preset: 0)
+            }
         }
     }
 }

@@ -81,33 +81,43 @@ struct RawConsoleView: View {
         return preset.body
     }
 
-    private func apply(_ preset: Preset) {
-        ignoreEdit = true
-        let body = body(for: preset)
-        text = body
-        pinnedBody = preset.verbatim ? body : nil
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { ignoreEdit = false }
+    private func column(scrolls: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            titleRow
+            if scrolls {
+                ScrollView {
+                    middle
+                }
+                .frame(maxHeight: .infinity)
+            } else {
+                middle
+            }
+            footer
+        }
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Ham Komut Konsolu")
-                    .font(Theme.Typo.sectionTitle)
-                    .foregroundStyle(Theme.textPrimary)
-                Spacer()
-                Menu("Hazır komutlar") {
-                    ForEach(Self.presets) { p in
-                        Button(p.title) { apply(p) }
-                    }
-                    Divider()
-                    ForEach(Self.diagnostics) { p in
-                        Button(p.title) { apply(p) }
-                    }
+    private var titleRow: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text("Ham Komut Konsolu")
+                .font(Theme.Typo.sectionTitle)
+                .foregroundStyle(Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 12)
+            Menu("Hazır komutlar") {
+                ForEach(Self.presets) { p in
+                    Button(p.title) { apply(p) }
                 }
-                .fixedSize()
+                Divider()
+                ForEach(Self.diagnostics) { p in
+                    Button(p.title) { apply(p) }
+                }
             }
+            .fixedSize()
+        }
+    }
 
+    private var middle: some View {
+        VStack(alignment: .leading, spacing: 12) {
             FlowLayout(spacing: 8) {
                 ForEach(Self.presets) { p in
                     Button(p.title) { apply(p) }
@@ -133,42 +143,71 @@ struct RawConsoleView: View {
 
             TextEditor(text: $text)
                 .font(.system(.body, design: .monospaced))
-                .frame(minHeight: embedded ? 160 : 260)
+                .frame(minHeight: embedded ? 160 : 200)
                 .scrollContentBackground(.hidden)
                 .padding(6)
                 .background(Theme.surface)
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.border, lineWidth: 1))
+        }
+    }
 
-            HStack {
+    private var footer: some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
                 Toggle("CRLF satır sonu", isOn: $crlf)
                     .disabled(pinnedBody != nil)
+                    .fixedSize(horizontal: true, vertical: true)
                 if pinnedBody != nil {
                     Text("Baytlar olduğu gibi gider")
                         .font(Theme.Typo.caption)
                         .foregroundStyle(Theme.textSecondary)
                         .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: true)
                 }
-                Spacer()
-                Text(model.status).font(Theme.Typo.caption).foregroundStyle(Theme.textSecondary).lineLimit(2)
-                if !embedded {
-                    Button("Kapat") { dismiss() }
-                }
-                Button("Gönder") {
-                    if let pinned = pinnedBody {
-                        model.sendRawText(pinned, crlf: false, verbatim: true)
-                    } else {
-                        model.sendRawText(text, crlf: crlf, verbatim: false)
-                    }
-                }
-                    .keyboardShortcut(.return, modifiers: .command)
-                    .buttonStyle(.borderedProminent)
-                    .tint(Theme.accentFill)
-                    .disabled(model.selectedQueue == nil)
             }
+            Spacer(minLength: 12)
+            Text(model.status)
+                .font(Theme.Typo.caption)
+                .foregroundStyle(Theme.textSecondary)
+                .lineLimit(2)
+                .multilineTextAlignment(.trailing)
+                .frame(maxWidth: 180, alignment: .trailing)
+            if !embedded {
+                Button("Kapat") { dismiss() }
+                    .fixedSize()
+            }
+            Button("Gönder") {
+                if let pinned = pinnedBody {
+                    model.sendRawText(pinned, crlf: false, verbatim: true)
+                } else {
+                    model.sendRawText(text, crlf: crlf, verbatim: false)
+                }
+            }
+            .keyboardShortcut(.return, modifiers: .command)
+            .buttonStyle(.borderedProminent)
+            .tint(Theme.accentFill)
+            .disabled(model.selectedQueue == nil)
+            .fixedSize()
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func apply(_ preset: Preset) {
+        ignoreEdit = true
+        let body = body(for: preset)
+        text = body
+        pinnedBody = preset.verbatim ? body : nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { ignoreEdit = false }
+    }
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            column(scrolls: false)
+            column(scrolls: true)
         }
         .padding(embedded ? Theme.Space.s8 : Theme.Space.s16)
         .frame(maxWidth: .infinity, maxHeight: embedded ? nil : .infinity, alignment: .topLeading)
-        .frame(width: embedded ? nil : 640, height: embedded ? nil : 480)
+        .frame(width: embedded ? nil : 680, alignment: .topLeading)
         .onAppear {
             if text == RawConsoleCommands.alignmentTest {
                 let live = model.alignmentTestJob()
