@@ -231,16 +231,36 @@ public enum PDFRaster {
         ctx.interpolationQuality = .none
         ctx.setFillColor(gray: 1, alpha: 1)
         ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
-        let dest = CGRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height))
-        let transform = page.getDrawingTransform(box, rect: dest, rotate: extraRotate, preserveAspectRatio: false)
+        let rect = page.getBoxRect(box)
+        guard rect.width > 0.5, rect.height > 0.5 else { return nil }
+        let angle = normalizedAngle(page.rotationAngle + extraRotate)
         ctx.saveGState()
-        ctx.concatenate(transform)
+        // Bağlamın orijini sol alt, y yukarı. Satır 0 bellekten okununca görüntünün üstü olsun diye
+        // çizimden sonra satır çevrilir; dönüş kutuyu hedef piksellere gerer.
+        switch angle {
+        case 90:
+            ctx.translateBy(x: CGFloat(width), y: 0)
+            ctx.rotate(by: .pi / 2)
+            ctx.scaleBy(x: CGFloat(width) / rect.height, y: CGFloat(height) / rect.width)
+        case 180:
+            ctx.translateBy(x: CGFloat(width), y: CGFloat(height))
+            ctx.rotate(by: .pi)
+            ctx.scaleBy(x: CGFloat(width) / rect.width, y: CGFloat(height) / rect.height)
+        case 270:
+            ctx.translateBy(x: 0, y: CGFloat(height))
+            ctx.rotate(by: -.pi / 2)
+            ctx.scaleBy(x: CGFloat(width) / rect.height, y: CGFloat(height) / rect.width)
+        default:
+            ctx.scaleBy(x: CGFloat(width) / rect.width, y: CGFloat(height) / rect.height)
+        }
+        ctx.translateBy(x: -rect.minX, y: -rect.minY)
         ctx.drawPDFPage(page)
         ctx.restoreGState()
         guard let raw = ctx.data else { return nil }
         let bytesPerRow = ctx.bytesPerRow
         let source = raw.assumingMemoryBound(to: UInt8.self)
         var out = [UInt8](repeating: 255, count: width * height)
+        // Bitmap satır 0 bağlamın üstüdür (yukarı). Çıkış satır 0 = sayfanın üstü.
         for y in 0..<height {
             let row = (height - 1 - y) * bytesPerRow
             for x in 0..<width {
@@ -249,6 +269,10 @@ public enum PDFRaster {
         }
         return out
     }
+}
+
+private func normalizedAngle(_ value: Int32) -> Int {
+    ((Int(value) % 360) + 360) % 360
 }
 
 private struct PageBox {
