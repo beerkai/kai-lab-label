@@ -1047,4 +1047,125 @@ final class LabelCoreTests: XCTestCase {
         XCTAssertEqual(TextLayout.originX(alignment: .right, boxWidth: .infinity, lineWidth: 10), 0)
         XCTAssertEqual(TextLayout.originX(alignment: .center, boxWidth: .nan, lineWidth: .nan), 0)
     }
+
+    func testPrintMediaDecodesMissingFieldAsRibbon() throws {
+        let legacy = """
+        {"density":8,"speed":3,"copies":1,"offsetXmm":0,"offsetYmm":0,"topFirst":true,"useCRLF":true,"gwZeroIsBlack":true,"threshold":128}
+        """.data(using: .utf8)!
+        let settings = try JSONDecoder().decode(PrintSettings.self, from: legacy)
+        XCTAssertEqual(settings.media, .ribbon)
+        XCTAssertEqual(settings.density, 8)
+
+        var doc = LabelDocument.newTemplate(name: "Eski")
+        let encoded = try LabelFile.encode(doc)
+        var object = try JSONSerialization.jsonObject(with: encoded) as! [String: Any]
+        var print = object["printSettings"] as! [String: Any]
+        print.removeValue(forKey: "media")
+        object["printSettings"] = print
+        let stripped = try JSONSerialization.data(withJSONObject: object)
+        let decoded = try LabelFile.decode(stripped)
+        XCTAssertEqual(decoded.printSettings.media, .ribbon)
+
+        doc.printSettings.media = .directThermal
+        let round = try LabelFile.decode(LabelFile.encode(doc))
+        XCTAssertEqual(round.printSettings.media, .directThermal)
+    }
+
+    func testPPLATransferCommandBytesAndOncePerChange() {
+        XCTAssertEqual(Array(PrintMedia.directThermal.pplaCommand), [0x02, 0x4B, 0x49, 0x37, 0x30, 0x0D])
+        XCTAssertEqual(Array(PrintMedia.ribbon.pplaCommand), [0x02, 0x4B, 0x49, 0x37, 0x31, 0x0D])
+        XCTAssertEqual(Array(RawConsoleCommands.pplaDirectThermal.utf8), Array(PrintMedia.directThermal.pplaCommand))
+        XCTAssertEqual(Array(RawConsoleCommands.pplaRibbon.utf8), Array(PrintMedia.ribbon.pplaCommand))
+
+        var session = PPLATransferSession()
+        let first = session.commandIfNeeded(printerID: "Argox", media: .ribbon)
+        XCTAssertEqual(first, PrintMedia.ribbon.pplaCommand)
+        XCTAssertEqual(session.commandIfNeeded(printerID: "Argox", media: .ribbon), PrintMedia.ribbon.pplaCommand)
+        session.noteSent(printerID: "Argox", media: .ribbon)
+        XCTAssertNil(session.commandIfNeeded(printerID: "Argox", media: .ribbon))
+        XCTAssertEqual(session.commandIfNeeded(printerID: "Argox", media: .directThermal), PrintMedia.directThermal.pplaCommand)
+        session.noteSent(printerID: "Argox", media: .directThermal)
+        XCTAssertNil(session.commandIfNeeded(printerID: "Argox", media: .directThermal))
+        XCTAssertEqual(session.commandIfNeeded(printerID: "Diger", media: .directThermal), PrintMedia.directThermal.pplaCommand)
+
+        var bitmap = MonoBitmap(width: 16, height: 8)
+        bitmap.set(x: 0, y: 0, black: true)
+        let setup = PPLAEncoder.Setup(widthDots: 16, heightDots: 8, gapDots: 24, density: 8, speed: 3)
+        let graphic = PPLAEncoder().job([(bitmap, 1)], setup: setup)
+        XCTAssertEqual(graphic, goldenPPLA16x8())
+        let prefixed = PPLATransferSession.prefix(graphic, with: PrintMedia.directThermal.pplaCommand)
+        XCTAssertEqual(Data(prefixed.prefix(6)), PrintMedia.directThermal.pplaCommand)
+        XCTAssertEqual(Data(prefixed.dropFirst(6)), graphic)
+        XCTAssertFalse(graphic.starts(with: Data([0x02, 0x4B])))
+    }
+
+    func testPDFImportDefaultsAndShippingFit() throws {
+        let pdf = Data("%PDF-1.4\n".utf8)
+        let imported = ImageContent.imported(pdf)
+        XCTAssertEqual(imported.tone, .threshold)
+        XCTAssertFalse(imported.printAllPages)
+        XCTAssertFalse(imported.cropToContent)
+        XCTAssertFalse(imported.quarterTurn)
+        XCTAssertEqual(imported.pageIndex, 0)
+
+        let legacy = #"{"data":"JVBERi0=","threshold":140}"#.data(using: .utf8)!
+        let decoded = try JSONDecoder().decode(ImageContent.self, from: legacy)
+        XCTAssertEqual(decoded.tone, .threshold)
+        XCTAssertEqual(decoded.threshold, 140)
+        XCTAssertEqual(decoded.pageIndex, 0)
+
+        XCTAssertEqual(Units.dots(100, dpi: 203), 799)
+        XCTAssertEqual(Units.dots(150, dpi: 203), 1199)
+        let cargo = LabelDocument.cargoTemplate(.shipping100x150)
+        XCTAssertEqual(cargo.name, "Kargo etiketi (PDF)")
+        XCTAssertEqual(cargo.widthMM, 100)
+        XCTAssertEqual(cargo.heightMM, 150)
+        XCTAssertEqual(cargo.widthDots, 799)
+        XCTAssertEqual(cargo.heightDots, 1199)
+        XCTAssertEqual(cargo.printSettings.media, .ribbon)
+        XCTAssertEqual(LabelDocument.cargoTemplate(.shipping100x100).widthDots, 799)
+        XCTAssertEqual(LabelDocument.cargoTemplate(.shipping100x100).heightDots, 799)
+        XCTAssertEqual(LabelSizePreset.matching(widthMM: 100, heightMM: 150)?.id, "100x150")
+        XCTAssertEqual(LabelSizePreset.matching(widthMM: 100, heightMM: 100)?.id, "100x100")
+        XCTAssertTrue(LabelSizePreset.shipping(widthMM: 100, heightMM: 150))
+        XCTAssertFalse(LabelSizePreset.shipping(widthMM: 50, heightMM: 50))
+
+        let landscape = PDFPlacement.prefersQuarterTurn(
+            page: PDFPlacement.Size(width: 150, height: 100),
+            label: PDFPlacement.Size(width: 100, height: 150)
+        )
+        XCTAssertTrue(landscape)
+        XCTAssertFalse(PDFPlacement.prefersQuarterTurn(
+            page: PDFPlacement.Size(width: 100, height: 150),
+            label: PDFPlacement.Size(width: 100, height: 150)
+        ))
+        let fitted = PDFPlacement.fit(
+            source: PDFPlacement.Size(width: 200, height: 100),
+            into: PDFPlacement.Size(width: 100, height: 200)
+        )
+        XCTAssertEqual(fitted.width, 100, accuracy: 0.001)
+        XCTAssertEqual(fitted.height, 50, accuracy: 0.001)
+        XCTAssertEqual(fitted.x, 0, accuracy: 0.001)
+        XCTAssertEqual(fitted.y, 75, accuracy: 0.001)
+
+        let frame = PDFPlacement.frame(
+            pageMM: PDFPlacement.Size(width: 210, height: 297),
+            labelMM: PDFPlacement.Size(width: 100, height: 150),
+            cargoLabel: true
+        )
+        XCTAssertEqual(frame, MMRect(x: 0, y: 0, width: 100, height: 150))
+        XCTAssertEqual(PDFPlacement.pages(count: 3, selected: 9, allPages: false), [2])
+        XCTAssertEqual(PDFPlacement.pages(count: 3, selected: 1, allPages: true), [0, 1, 2])
+        XCTAssertEqual(PDFPlacement.pages(count: 1, selected: 0, allPages: true), [0])
+    }
+
+    /// 16×8, sol üst piksel siyah. Grafik gövdesi bu baytlardan sapmamalı.
+    private func goldenPPLA16x8() -> Data {
+        var text = "\u{02}IAFKLBL\r"
+        text += String(repeating: "80020000", count: 7)
+        text += "80028000"
+        text += "FFFF\r"
+        text += "\u{02}L\rD11\rH10\rPE\r1Y1100000000000KLBL\rQ0001\rE\r"
+        return Data(text.utf8)
+    }
 }

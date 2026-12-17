@@ -8,6 +8,12 @@ public enum RawConsoleCommands {
     /// PPLA: STX L, CR, D22, CR, metin alanı, CR, E, CR.
     public static let pplaMerhaba = "\u{02}L\rD22\r121100000200100MERHABA\rE\r"
 
+    /// `<STX>KI70<CR>`. Direkt termal. Baytlar olduğu gibi gider.
+    public static let pplaDirectThermal = String(decoding: PrintMedia.directThermal.pplaCommand, as: UTF8.self)
+
+    /// `<STX>KI71<CR>`. Termal transfer (ribon). Baytlar olduğu gibi gider.
+    public static let pplaRibbon = String(decoding: PrintMedia.ribbon.pplaCommand, as: UTF8.self)
+
     /// Küçük PPLA bitmap. Üretim kodlayıcısıyla aynı (HEX bitişik, `<STX>e` yok).
     public static let pplaBitmapTest = PPLAEncoder.fieldTestJob()
 

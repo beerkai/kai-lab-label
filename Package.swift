@@ -1,7 +1,7 @@
 // swift-tools-version:5.9
 import PackageDescription
 
-let package = Package(
+var package = Package(
     name: "KaiLabel",
     defaultLocalization: "tr",
     platforms: [.macOS(.v14)],
@@ -28,3 +28,9 @@ let package = Package(
         .testTarget(name: "LabelCoreTests", dependencies: ["LabelCore"])
     ]
 )
+
+#if os(macOS)
+package.targets.append(
+    .testTarget(name: "LabelRenderTests", dependencies: ["LabelCore", "LabelRender"])
+)
+#endif

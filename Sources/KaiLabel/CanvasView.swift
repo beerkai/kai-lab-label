@@ -50,6 +50,9 @@ struct CanvasView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(Theme.canvasBackground)
+        .dropDestination(for: URL.self) { urls, _ in
+            model.importDroppedFiles(urls, ontoCanvas: true)
+        }
     }
 
     @ViewBuilder

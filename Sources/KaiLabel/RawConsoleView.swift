@@ -38,6 +38,8 @@ struct RawConsoleView: View {
     static let presets: [Preset] = [
         Preset(title: "PPLB Merhaba", body: RawConsoleCommands.pplbMerhaba, verbatim: true),
         Preset(title: "PPLA Merhaba", body: RawConsoleCommands.pplaMerhaba, verbatim: true),
+        Preset(title: "Direkt termal (KI70)", body: RawConsoleCommands.pplaDirectThermal, verbatim: true),
+        Preset(title: "Ribonlu (KI71)", body: RawConsoleCommands.pplaRibbon, verbatim: true),
         Preset(title: "PPLA bitmap testi", body: RawConsoleCommands.pplaBitmapTest, verbatim: true),
         Preset(title: "Hizalama testi", body: RawConsoleCommands.alignmentTest, verbatim: true),
         Preset(title: "Kafa genişliği testi", body: RawConsoleCommands.headWidthTest, verbatim: true),

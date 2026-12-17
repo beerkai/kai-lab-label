@@ -4,7 +4,7 @@ import LabelCore
 enum SnapshotPage: String {
     case catalog, history
     case calLength, calGap, calOffset, calDensity, calAdvanced
-    case shortcuts, about, whatsNew, onboarding, dmg
+    case shortcuts, about, whatsNew, onboarding, dmg, console
 }
 
 struct SnapshotStage: View {
@@ -39,6 +39,9 @@ struct SnapshotStage: View {
             OnboardingView()
         case .dmg:
             DMGPreview()
+        case .console:
+            RawConsoleView(preset: 0)
+                .background(Theme.background)
         }
     }
 }

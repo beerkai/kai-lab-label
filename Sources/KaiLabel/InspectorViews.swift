@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import LabelCore
+import LabelRender
 
 struct InspectorPane: View {
     @EnvironmentObject private var model: EditorModel
@@ -132,15 +133,18 @@ struct ElementInspector: View {
                 Text("PNG, SVG veya PDF. Önizleme 1-bit.")
                     .font(Theme.Typo.caption)
                     .foregroundStyle(Theme.textSecondary)
+                if ImageKind.isPDF(img.data) {
+                    pdfControls(img)
+                }
                 PillPicker(items: ImageTone.allCases, selection: Binding(
                     get: { img.tone },
-                    set: { element.content = .image(ImageContent(data: img.data, tone: $0, threshold: img.threshold)) }
+                    set: { var copy = img; copy.tone = $0; element.content = .image(copy) }
                 ), title: \.title)
                 HStack {
                     Text("Eşik")
                     Slider(value: Binding(
                         get: { Double(img.threshold) },
-                        set: { element.content = .image(ImageContent(data: img.data, tone: img.tone, threshold: Int($0))) }
+                        set: { var copy = img; copy.threshold = Int($0); element.content = .image(copy) }
                     ), in: 40...220)
                     Text("\(img.threshold)").font(Theme.Typo.monoSmall).frame(width: 32)
                 }
@@ -172,6 +176,51 @@ struct ElementInspector: View {
                         set: { element.content = .rect(RectContent(thicknessMM: r.thicknessMM, filled: $0, cornerRadiusMM: r.cornerRadiusMM, style: r.style)) }
                     ))
                 }
+            }
+        }
+    }
+}
+
+extension ElementInspector {
+    @ViewBuilder
+    fileprivate func pdfControls(_ img: ImageContent) -> some View {
+        let pages = PDFPages.pageCount(img.data)
+        if let info = PDFPages.info(img.data, page: min(img.pageIndex, max(0, pages - 1))) {
+            Text(String(format: "Sayfa %.0f × %.0f mm", info.displayWidthMM.rounded(), info.displayHeightMM.rounded()))
+                .font(Theme.Typo.caption)
+                .foregroundStyle(Theme.textSecondary)
+        }
+        if pages > 1 {
+            Stepper(value: Binding(
+                get: { img.pageIndex },
+                set: { var copy = img; copy.pageIndex = $0; element.content = .image(copy) }
+            ), in: 0...(pages - 1)) {
+                Text("Sayfa \(min(img.pageIndex, pages - 1) + 1) / \(pages)")
+            }
+            Toggle("Her sayfa bir etiket", isOn: Binding(
+                get: { img.printAllPages },
+                set: { var copy = img; copy.printAllPages = $0; element.content = .image(copy) }
+            ))
+        }
+        Toggle("İçeriğe kırp", isOn: Binding(
+            get: { img.cropToContent },
+            set: { var copy = img; copy.cropToContent = $0; element.content = .image(copy) }
+        ))
+        Text("Beyaz kenarı atar, kalanı etikete sığdırır.")
+            .font(Theme.Typo.caption)
+            .foregroundStyle(Theme.textSecondary)
+        Button("90° döndür") {
+            var copy = img
+            copy.quarterTurn.toggle()
+            element.content = .image(copy)
+        }
+        if let info = PDFPages.info(img.data, page: img.pageIndex) {
+            let page = PDFPlacement.Size(width: info.displayWidthMM, height: info.displayHeightMM)
+            let label = PDFPlacement.Size(width: model.document.widthMM, height: model.document.heightMM)
+            if PDFPlacement.prefersQuarterTurn(page: page, label: label), !img.quarterTurn {
+                Text("90° çevirmek etikete daha iyi oturur.")
+                    .font(Theme.Typo.caption)
+                    .foregroundStyle(Theme.textSecondary)
             }
         }
     }
@@ -318,6 +367,11 @@ struct LabelSetupForm: View {
                 Text(LabelSizePreset.matching(widthMM: model.document.widthMM, heightMM: model.document.heightMM)?.name ?? "Özel ölçü")
                     .font(Theme.Typo.bodySemibold)
                     .foregroundStyle(Theme.textPrimary)
+                if LabelSizePreset.shipping(widthMM: model.document.widthMM, heightMM: model.document.heightMM) {
+                    Text("Kargo PDF'ini tuvale bırak. Sayfa etikete sığar.")
+                        .font(Theme.Typo.caption)
+                        .foregroundStyle(Theme.textSecondary)
+                }
                 FlowLayout(spacing: Theme.Space.s6) {
                     ForEach(LabelSizePreset.all) { preset in
                         let on = LabelSizePreset.matching(widthMM: model.document.widthMM, heightMM: model.document.heightMM)?.id == preset.id
@@ -348,6 +402,22 @@ struct LabelSetupForm: View {
             }
 
             Section("Baskı") {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Baskı türü")
+                        .font(Theme.Typo.label)
+                    Picker("Baskı türü", selection: $model.document.printSettings.media) {
+                        ForEach(PrintMedia.allCases, id: \.self) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    Text("PPLA: değişince bir kez gönderilir.")
+                        .font(Theme.Typo.caption)
+                        .foregroundStyle(Theme.textSecondary)
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Baskı türü")
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Koyuluk: \(model.document.printSettings.density)")
                         .font(Theme.Typo.label)

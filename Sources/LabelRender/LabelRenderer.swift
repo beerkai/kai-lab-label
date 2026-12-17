@@ -4,7 +4,6 @@ import CoreText
 import CoreImage
 import CoreImage.CIFilterBuiltins
 import ImageIO
-import PDFKit
 import LabelCore
 
 public enum RenderError: LocalizedError {
@@ -45,7 +44,7 @@ public final class LabelRenderer {
 
     public init() {}
 
-    public func render(_ doc: LabelDocument, context tctx: TemplateContext) throws -> RenderOutput {
+    public func render(_ doc: LabelDocument, context tctx: TemplateContext, pdfPage: Int? = nil) throws -> RenderOutput {
         let w = max(1, doc.widthDots)
         let h = max(1, doc.heightDots)
 
@@ -66,7 +65,7 @@ public final class LabelRenderer {
         var warnings: [String] = []
         for el in doc.elements {
             do {
-                try draw(el, doc: doc, ctx: ctx, tctx: tctx)
+                try draw(el, doc: doc, ctx: ctx, tctx: tctx, pdfPage: pdfPage)
             } catch {
                 warnings.append("\(el.name): \(error.localizedDescription)")
             }
@@ -84,7 +83,7 @@ public final class LabelRenderer {
 
     // MARK: - Öğeler
 
-    private func draw(_ el: LabelElement, doc: LabelDocument, ctx: CGContext, tctx: TemplateContext) throws {
+    private func draw(_ el: LabelElement, doc: LabelDocument, ctx: CGContext, tctx: TemplateContext, pdfPage: Int?) throws {
         if el.isHidden { return }
         let dpi = doc.dpi
         let r = CGRect(
@@ -115,7 +114,7 @@ public final class LabelRenderer {
             try drawQR(q, value: TemplateEngine.resolve(q.value, tctx), in: r, ctx: ctx)
 
         case .image(let img):
-            try drawImage(img, name: el.name, in: r, ctx: ctx)
+            try drawImage(img, name: el.name, in: r, ctx: ctx, pdfPage: pdfPage)
 
         case .line(let l):
             let t = max(1, d(l.thicknessMM, dpi))
@@ -310,11 +309,22 @@ public final class LabelRenderer {
         }
     }
 
-    private func drawImage(_ img: ImageContent, name: String, in r: CGRect, ctx: CGContext) throws {
+    private func drawImage(_ img: ImageContent, name: String, in r: CGRect, ctx: CGContext, pdfPage: Int?) throws {
         let pixelsWide = max(1, Int(r.width.rounded()))
         let pixelsHigh = max(1, Int(r.height.rounded()))
         let gray: [UInt8]
-        if ImageKind.isSVG(img.data), let svg = String(data: img.data, encoding: .utf8),
+        if ImageKind.isPDF(img.data) {
+            // Sayfa, öğenin yazıcı noktası ölçüsünde vektörden çizilir. 72 dpi ara görüntü yok.
+            guard let raster = PDFRaster.luminance(
+                data: img.data,
+                pageIndex: pdfPage ?? img.pageIndex,
+                pixelWidth: pixelsWide,
+                pixelHeight: pixelsHigh,
+                quarterTurn: img.quarterTurn,
+                cropToContent: img.cropToContent
+            ) else { throw RenderError.imageDecodeFailed(name) }
+            gray = raster
+        } else if ImageKind.isSVG(img.data), let svg = String(data: img.data, encoding: .utf8),
            let raster = SVGRaster.luminance(svg: svg, width: pixelsWide, height: pixelsHigh) {
             gray = raster
         } else if let cg = decodeBitmap(img.data, name: name) {
@@ -342,24 +352,6 @@ public final class LabelRenderer {
     }
 
     private func decodeBitmap(_ data: Data, name: String) -> CGImage? {
-        if ImageKind.isPDF(data), let doc = PDFDocument(data: data), let page = doc.page(at: 0) {
-            let box = page.bounds(for: .mediaBox)
-            let w = max(1, Int(box.width.rounded()))
-            let h = max(1, Int(box.height.rounded()))
-            guard let c = CGContext(
-                data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
-                space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-            ) else { return nil }
-            c.setFillColor(gray: 1, alpha: 1)
-            c.fill(CGRect(x: 0, y: 0, width: w, height: h))
-            // draw(with:to:) kutu, sonra bağlam ister. Media box orijini sıfır olmayabilir.
-            c.saveGState()
-            c.translateBy(x: -box.origin.x, y: -box.origin.y)
-            page.draw(with: .mediaBox, to: c)
-            c.restoreGState()
-            return c.makeImage()
-        }
         guard let src = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         return CGImageSourceCreateImageAtIndex(src, 0, nil)
     }
