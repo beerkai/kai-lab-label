@@ -13,7 +13,7 @@ BIN="$APP/Contents/MacOS/KaiLabel"
 if [[ ! -x "$BIN" ]]; then
   echo "▶︎ Uygulama yok, derleniyor…"
   chmod +x scripts/bundle.sh
-  scripts/bundle.sh "${VERSION:-1.1.0}" "${BUILD:-1}"
+  scripts/bundle.sh "${VERSION:-1.2.0}" "${BUILD:-1}"
 fi
 
 xattr -cr "$APP" 2>/dev/null || true
@@ -150,7 +150,7 @@ fi
 # DMG, eksik kare olsa da üretilir ve artifakta girer. Eksik kare işi yine düşürür.
 echo "▶︎ DMG doğrulanıyor…"
 chmod +x scripts/verify-dmg.sh
-if ! scripts/verify-dmg.sh "$OUT" "1.1.0"; then
+if ! scripts/verify-dmg.sh "$OUT" "1.2.0"; then
   echo "DMG doğrulaması başarısız" >&2
   fail=1
 fi

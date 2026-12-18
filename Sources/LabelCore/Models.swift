@@ -456,8 +456,13 @@ public struct ImageContent: Codable, Equatable {
     public var printAllPages: Bool
     /// Beyaz kenarı at, kalanı etikete sığdır. A4 üzerindeki kargo etiketi için.
     public var cropToContent: Bool
-    /// Sayfayı kutuya sığdırmadan önce 90° çevir. Etiket ölçüsü değişmez.
+    /// Sayfayı kutuya sığdırmadan önce 90° sağa çevir. Etiket ölçüsü değişmez.
+    /// Eski dosyalar için durur; asıl açı `pdfRotation`.
     public var quarterTurn: Bool
+    /// PDF / kargo görseli ek dönüşü, saat yönü: 0, 90, 180, 270.
+    public var pdfRotation: Int
+    /// Sığdırırken bırakılan kenar boşluğu (mm). Kargo varsayılanı 2.
+    public var fitMarginMM: Double
 
     public init(
         data: Data,
@@ -466,7 +471,9 @@ public struct ImageContent: Codable, Equatable {
         pageIndex: Int = 0,
         printAllPages: Bool = false,
         cropToContent: Bool = false,
-        quarterTurn: Bool = false
+        quarterTurn: Bool = false,
+        pdfRotation: Int = 0,
+        fitMarginMM: Double = 0
     ) {
         self.data = data
         self.tone = tone
@@ -475,6 +482,8 @@ public struct ImageContent: Codable, Equatable {
         self.printAllPages = printAllPages
         self.cropToContent = cropToContent
         self.quarterTurn = quarterTurn
+        self.pdfRotation = PDFPlacement.normalizedRotation(pdfRotation)
+        self.fitMarginMM = max(0, fitMarginMM)
     }
 
     /// Yeni dosya. PDF için varsayılan ton eşiktir; dithering kullanıcı seçerse kalır.
@@ -482,12 +491,30 @@ public struct ImageContent: Codable, Equatable {
         ImageContent(data: data, tone: .threshold, threshold: 128)
     }
 
+    /// Çizimde kullanılan açı. `pdfRotation` yoksa eski `quarterTurn` 90° sağadır.
+    public var effectivePDFRotation: Int {
+        let turns = PDFPlacement.normalizedRotation(pdfRotation)
+        if turns != 0 { return turns }
+        return quarterTurn ? 90 : 0
+    }
+
+    public mutating func setPDFRotation(_ degrees: Int) {
+        pdfRotation = PDFPlacement.normalizedRotation(degrees)
+        quarterTurn = pdfRotation == 90
+    }
+
+    public mutating func turnPDF(by delta: Int) {
+        setPDFRotation(effectivePDFRotation + delta)
+    }
+
     private enum CodingKeys: String, CodingKey {
-        case data, tone, threshold, pageIndex, printAllPages, cropToContent, quarterTurn
+        case data, tone, threshold, pageIndex, printAllPages, cropToContent, quarterTurn, pdfRotation, fitMarginMM
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        let turn = try c.decodeIfPresent(Bool.self, forKey: .quarterTurn) ?? false
+        let stored = try c.decodeIfPresent(Int.self, forKey: .pdfRotation)
         self.init(
             data: try c.decodeIfPresent(Data.self, forKey: .data) ?? Data(),
             tone: try c.decodeIfPresent(ImageTone.self, forKey: .tone) ?? .threshold,
@@ -495,8 +522,23 @@ public struct ImageContent: Codable, Equatable {
             pageIndex: try c.decodeIfPresent(Int.self, forKey: .pageIndex) ?? 0,
             printAllPages: try c.decodeIfPresent(Bool.self, forKey: .printAllPages) ?? false,
             cropToContent: try c.decodeIfPresent(Bool.self, forKey: .cropToContent) ?? false,
-            quarterTurn: try c.decodeIfPresent(Bool.self, forKey: .quarterTurn) ?? false
+            quarterTurn: turn,
+            pdfRotation: stored ?? (turn ? 90 : 0),
+            fitMarginMM: try c.decodeIfPresent(Double.self, forKey: .fitMarginMM) ?? 0
         )
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(data, forKey: .data)
+        try c.encode(tone, forKey: .tone)
+        try c.encode(threshold, forKey: .threshold)
+        try c.encode(pageIndex, forKey: .pageIndex)
+        try c.encode(printAllPages, forKey: .printAllPages)
+        try c.encode(cropToContent, forKey: .cropToContent)
+        try c.encode(effectivePDFRotation == 90, forKey: .quarterTurn)
+        try c.encode(effectivePDFRotation, forKey: .pdfRotation)
+        try c.encode(fitMarginMM, forKey: .fitMarginMM)
     }
 }
 

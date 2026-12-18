@@ -51,6 +51,58 @@ public enum PDFPlacement {
         return turned + 0.02 < direct
     }
 
+    /// Kargo dönüştürücü: kırpılmış içerik yatay ve etiket dikeyse 90° sola (270° saat yönü).
+    /// LabelZoom / HepsiJET sayfalarında metin kaynakta 90° sağa yatıktır; sola çevirmek dikleştirir.
+    public static func cargoRotation(content: Size, label: Size) -> Int {
+        let contentLandscape = content.width > content.height + 0.4
+        let contentPortrait = content.height > content.width + 0.4
+        let labelPortrait = label.height > label.width + 0.4
+        let labelLandscape = label.width > label.height + 0.4
+        if contentLandscape && labelPortrait { return 270 }
+        if contentPortrait && labelLandscape { return 90 }
+        if prefersQuarterTurn(page: content, label: label) {
+            return contentLandscape ? 270 : 90
+        }
+        return 0
+    }
+
+    public static func rotated(_ size: Size, degrees: Int) -> Size {
+        let turns = ((degrees % 360) + 360) % 360
+        if turns == 90 || turns == 270 {
+            return Size(width: size.height, height: size.width)
+        }
+        return size
+    }
+
+    public static func normalizedRotation(_ degrees: Int) -> Int {
+        let turns = ((degrees % 360) + 360) % 360
+        switch turns {
+        case 90, 180, 270: return turns
+        default: return 0
+        }
+    }
+
+    /// Kaynağı hedefin içine, kenar boşluğu bırakarak ortalar.
+    public static func fit(source: Size, into dest: Size, marginMM: Double) -> Fit {
+        let margin = max(0, marginMM)
+        let inner = Size(
+            width: max(0, dest.width - 2 * margin),
+            height: max(0, dest.height - 2 * margin)
+        )
+        var fitted = fit(source: source, into: inner)
+        fitted.x += margin
+        fitted.y += margin
+        return fitted
+    }
+
+    /// 203 dpi kargo tuvali: 100×150 mm → 799×1199 dot.
+    public static func cargoCanvasDots(dpi: Int = 203) -> (width: Int, height: Int) {
+        (Units.dots(LabelSizePreset.shipping100x150.widthMM, dpi: dpi),
+         Units.dots(LabelSizePreset.shipping100x150.heightMM, dpi: dpi))
+    }
+
+    public static let cargoMarginMM: Double = 2
+
     /// Kargo ölçüsü, ya da sayfa etiketten büyükse, öğe etiketin tamamını kaplar.
     /// Çizim yine oran koruyarak kutunun içine oturur.
     public static func frame(pageMM: Size, labelMM: Size, cargoLabel: Bool) -> MMRect {

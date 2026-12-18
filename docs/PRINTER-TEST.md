@@ -146,3 +146,10 @@ KI7 yazıcının E2PROM ayarıdır. Yanlış tür (ribon beklenirken ribon yok) 
 - [ ] Konsol **Direkt termal (KI70)** ve **Ribonlu (KI71)** tek başına gönderilince yazıcı hata vermeden türü değiştiriyor mu, yoksa kapat-aç mı istiyor?
 - [ ] 100×150 mm stokta bir kargo PDF'i. Kenarlar kayık mı, barkod çizgileri 1-2 dot ve okunuyor mu? 100×100 için aynı hiza kontrolü.
 - [ ] A4 sayfadaki etiket: **İçeriğe kırp** açıkken beyaz kenar gidiyor mu, barkod eğilmeden etikete sığıyor mu?
+
+## 15. v1.2.0 — kargo çevirici (gerçek yazıcı)
+
+- [ ] 10×15 cm stoğa bir kargo PDF bırak. 100×150 seçildi mi, alt boşluk kırpıldı mı, yazı dik mi, kenarda ince pay var mı?
+- [ ] Barkod ve karekod eşik ile okunuyor mu? 90° sağa / sola ile yön düzeltiliyor mu?
+- [ ] Çok sayfalı PDF: sayfa değişiyor mu, **Her sayfa bir etiket** hepsini basıyor mu?
+- [ ] 50×50 tuvale logo PDF bırakmak eski gibi öğe olarak mı duruyor?

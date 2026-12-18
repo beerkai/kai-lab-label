@@ -43,11 +43,32 @@ public enum PDFPages {
     }
 }
 
+/// Kırpılmış içerik kutusu. Kesirler görünen sayfaya göredir; satır 0 üsttedir.
+public struct PDFContentBounds: Equatable {
+    public var x: Double
+    public var y: Double
+    public var width: Double
+    public var height: Double
+    public var widthMM: Double
+    public var heightMM: Double
+
+    public init(x: Double, y: Double, width: Double, height: Double, widthMM: Double, heightMM: Double) {
+        self.x = x
+        self.y = y
+        self.width = width
+        self.height = height
+        self.widthMM = widthMM
+        self.heightMM = heightMM
+    }
+
+    public var sizeMM: PDFPlacement.Size { PDFPlacement.Size(width: widthMM, height: heightMM) }
+}
+
 /// PDF sayfasını hedef piksel ölçüsünde, vektörden, tek seferde çizer.
 /// 72 dpi ara bitmap yoktur; ince çizgi yazıcı noktasında 1–2 dot kalır.
 public enum PDFRaster {
     /// Gri, 0 = siyah, 255 = beyaz, satır 0 = üst. Uzunluk `pixelWidth * pixelHeight`.
-    /// Sayfa kutuya oran korunarak ortalanır. `quarterTurn` sayfayı 90° çevirir.
+    /// Sayfa kutuya oran korunarak ortalanır. `quarterTurn` sayfayı 90° sağa çevirir.
     /// `cropToContent` beyaz kenarı atıp kalanı aynı çözünürlükte yeniden çizer.
     public static func luminance(
         data: Data,
@@ -57,6 +78,27 @@ public enum PDFRaster {
         quarterTurn: Bool,
         cropToContent: Bool
     ) -> [UInt8]? {
+        luminance(
+            data: data,
+            pageIndex: pageIndex,
+            pixelWidth: pixelWidth,
+            pixelHeight: pixelHeight,
+            rotation: quarterTurn ? 90 : 0,
+            cropToContent: cropToContent,
+            marginPx: 0
+        )
+    }
+
+    /// `rotation` saat yönü ek dönüş: 0, 90, 180, 270. `marginPx` her kenarda boşluk bırakır.
+    public static func luminance(
+        data: Data,
+        pageIndex: Int,
+        pixelWidth: Int,
+        pixelHeight: Int,
+        rotation: Int,
+        cropToContent: Bool,
+        marginPx: Int
+    ) -> [UInt8]? {
         guard pixelWidth > 0, pixelHeight > 0,
               let provider = CGDataProvider(data: data as CFData),
               let doc = CGPDFDocument(provider),
@@ -65,7 +107,7 @@ public enum PDFRaster {
         guard let page = doc.page(at: index + 1) else { return nil }
 
         let box = pageBox(page)
-        let extra: Int32 = quarterTurn ? 90 : 0
+        let extra = Int32(PDFPlacement.normalizedRotation(rotation))
         let displayed = displayedSize(box: box.rect, rotation: page.rotationAngle + extra)
         guard displayed.width > 0.5, displayed.height > 0.5 else { return nil }
 
@@ -78,9 +120,11 @@ public enum PDFRaster {
             width: displayed.width * fraction.w,
             height: displayed.height * fraction.h
         )
+        let inset = max(0, min(marginPx, min(pixelWidth, pixelHeight) / 4))
         let fitted = PDFPlacement.fit(
             source: content,
-            into: PDFPlacement.Size(width: Double(pixelWidth), height: Double(pixelHeight))
+            into: PDFPlacement.Size(width: Double(pixelWidth), height: Double(pixelHeight)),
+            marginMM: Double(inset)
         )
         let destW = max(1, Int(fitted.width.rounded()))
         let destH = max(1, Int(fitted.height.rounded()))
@@ -117,6 +161,33 @@ public enum PDFRaster {
             }
         }
         return out
+    }
+
+    /// Ek dönüş uygulamadan içerik kutusunu ölçer. Kargo yönü buna göre seçilir.
+    public static func contentBounds(data: Data, pageIndex: Int) -> PDFContentBounds? {
+        guard let provider = CGDataProvider(data: data as CFData),
+              let doc = CGPDFDocument(provider),
+              doc.numberOfPages > 0 else { return nil }
+        let index = min(max(0, pageIndex), doc.numberOfPages - 1)
+        guard let page = doc.page(at: index + 1) else { return nil }
+        let box = pageBox(page)
+        let displayed = displayedSize(box: box.rect, rotation: page.rotationAngle)
+        guard displayed.width > 0.5, displayed.height > 0.5 else { return nil }
+        let pageMM = PDFPlacement.Size(
+            width: PDFPlacement.millimeters(fromPDFPoints: displayed.width),
+            height: PDFPlacement.millimeters(fromPDFPoints: displayed.height)
+        )
+        if let found = contentFraction(page: page, box: box.kind, displayed: displayed, extra: 0) {
+            return PDFContentBounds(
+                x: found.x, y: found.y, width: found.w, height: found.h,
+                widthMM: pageMM.width * found.w,
+                heightMM: pageMM.height * found.h
+            )
+        }
+        return PDFContentBounds(
+            x: 0, y: 0, width: 1, height: 1,
+            widthMM: pageMM.width, heightMM: pageMM.height
+        )
     }
 
     private struct Fraction {

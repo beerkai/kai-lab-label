@@ -48,6 +48,24 @@ struct CanvasView: View {
             .clipped()
             .shadow(color: Theme.previewShadow, radius: 6, y: 2)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay {
+                if doc.elements.isEmpty, LabelSizePreset.shipping(widthMM: doc.widthMM, heightMM: doc.heightMM) {
+                    VStack(spacing: Theme.Space.s8) {
+                        Image(systemName: "shippingbox")
+                            .font(.system(size: 22, weight: .medium))
+                            .foregroundStyle(Theme.textSecondary)
+                        Text("Kargo etiketi")
+                            .font(Theme.Typo.bodySemibold)
+                            .foregroundStyle(Theme.textPrimary)
+                        Text("PDF veya görseli bırak. 100×150'ye hazırlanır.")
+                            .font(Theme.Typo.caption)
+                            .foregroundStyle(Theme.textSecondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .padding(Theme.Space.s16)
+                    .allowsHitTesting(false)
+                }
+            }
         }
         .background(Theme.canvasBackground)
         .dropDestination(for: URL.self) { urls, _ in

@@ -36,8 +36,9 @@ struct TemplateGalleryView: View {
                 Spacer()
                 Menu {
                     Button("Yeni şablon") { model.newTemplate() }
-                    Button("Kargo etiketi (PDF) · 100×150") { model.newCargoTemplate(.shipping100x150) }
-                    Button("Kargo etiketi (PDF) · 100×100") { model.newCargoTemplate(.shipping100x100) }
+                    Button("Kargo etiketi · 100×150") { model.newCargoTemplate(.shipping100x150) }
+                    Button("Kargo etiketi · 100×100") { model.newCargoTemplate(.shipping100x100) }
+                    Button("Kargo PDF veya görsel seç…") { model.addCargoPDF() }
                 } label: {
                     Image(systemName: "plus")
                         .font(Theme.Typo.bodySemibold)
@@ -53,6 +54,11 @@ struct TemplateGalleryView: View {
                 .help("Yeni şablon veya kargo etiketi")
             }
             .columnHeaderRow()
+            Text("Kargo PDF'ini buraya bırak")
+                .font(Theme.Typo.caption)
+                .foregroundStyle(Theme.textSecondary)
+                .padding(.horizontal, Theme.Space.s16)
+                .padding(.bottom, Theme.Space.s8)
             .padding(.bottom, Theme.Space.s8)
 
             searchField

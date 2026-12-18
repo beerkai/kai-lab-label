@@ -117,6 +117,136 @@ final class PDFRenderTests: XCTestCase {
         XCTAssertGreaterThan(blackFraction(cropped), 0.7)
     }
 
+    func testCounterClockwisePutsTopEdgeOnTheLeft() throws {
+        let pdf = PDFBuilder.make([
+            PDFBuiltPage(width: 400, height: 200, stream: "0 g 0 180 400 20 re f")
+        ])
+        let ccw = try XCTUnwrap(PDFRaster.luminance(
+            data: pdf, pageIndex: 0, pixelWidth: 100, pixelHeight: 200,
+            rotation: 270, cropToContent: false, marginPx: 0
+        ))
+        let cw = try XCTUnwrap(PDFRaster.luminance(
+            data: pdf, pageIndex: 0, pixelWidth: 100, pixelHeight: 200,
+            rotation: 90, cropToContent: false, marginPx: 0
+        ))
+        XCTAssertLessThan(ccw[100 * 100 + 8], 40, "90° sola: üst kenar sola gelir")
+        XCTAssertGreaterThan(ccw[100 * 100 + 90], 200)
+        XCTAssertLessThan(cw[100 * 100 + 90], 40, "90° sağa: üst kenar sağa gelir")
+        XCTAssertGreaterThan(cw[100 * 100 + 8], 200)
+    }
+
+    func testLabelZoomSquareCropsRotatesAndFitsHundredByHundredFifty() throws {
+        let pdf = PDFBuilder.labelZoomSquareSample()
+        let info = try XCTUnwrap(PDFPages.info(pdf))
+        XCTAssertEqual(info.displayWidthPt, 283.744, accuracy: 0.05)
+        XCTAssertEqual(info.displayHeightPt, 283.744, accuracy: 0.05)
+
+        let bounds = try XCTUnwrap(PDFRaster.contentBounds(data: pdf, pageIndex: 0))
+        XCTAssertGreaterThan(bounds.widthMM, bounds.heightMM)
+        XCTAssertEqual(bounds.widthMM / bounds.heightMM, 268.0 / 210.0, accuracy: 0.08)
+        XCTAssertGreaterThan(bounds.y, 0.01)
+        XCTAssertLessThan(bounds.y + bounds.height, 0.82)
+
+        let rotation = PDFPlacement.cargoRotation(content: bounds.sizeMM, label: PDFPlacement.Size(width: 100, height: 150))
+        XCTAssertEqual(rotation, 270)
+
+        let gray = try XCTUnwrap(PDFRaster.luminance(
+            data: pdf, pageIndex: 0, pixelWidth: 799, pixelHeight: 1199,
+            rotation: rotation, cropToContent: true, marginPx: 16
+        ))
+        XCTAssertEqual(gray.count, 799 * 1199)
+        XCTAssertGreaterThan(blackFraction(gray), 0.04)
+        XCTAssertTrue(edgeIsWhite(gray, width: 799, height: 1199, inset: 10), "2 mm kenar boşluğu kırpılmamalı")
+
+        let topInk = inkCount(gray, width: 799, y0: 16, y1: 220)
+        let bottomInk = inkCount(gray, width: 799, y0: 980, y1: 1183)
+        XCTAssertGreaterThan(topInk, bottomInk, "90° sola sonrası yön işareti üstte kalmalı")
+    }
+
+    func testA4CornerLabelCropsToContent() throws {
+        let pdf = PDFBuilder.a4CornerSample()
+        let bounds = try XCTUnwrap(PDFRaster.contentBounds(data: pdf, pageIndex: 0))
+        XCTAssertLessThan(bounds.width, 0.55)
+        XCTAssertLessThan(bounds.height, 0.35)
+        XCTAssertGreaterThan(bounds.widthMM, bounds.heightMM)
+        XCTAssertEqual(
+            PDFPlacement.cargoRotation(content: bounds.sizeMM, label: PDFPlacement.Size(width: 100, height: 150)),
+            270
+        )
+        let gray = try XCTUnwrap(PDFRaster.luminance(
+            data: pdf, pageIndex: 0, pixelWidth: 799, pixelHeight: 1199,
+            rotation: 270, cropToContent: true, marginPx: 16
+        ))
+        XCTAssertGreaterThan(blackFraction(gray), 0.03)
+        XCTAssertTrue(edgeIsWhite(gray, width: 799, height: 1199, inset: 10))
+    }
+
+    func testPortraitCargoPDFStaysUpright() throws {
+        let pdf = PDFBuilder.portraitCargoSample()
+        let bounds = try XCTUnwrap(PDFRaster.contentBounds(data: pdf, pageIndex: 0))
+        XCTAssertGreaterThan(bounds.heightMM, bounds.widthMM)
+        XCTAssertEqual(
+            PDFPlacement.cargoRotation(content: bounds.sizeMM, label: PDFPlacement.Size(width: 100, height: 150)),
+            0
+        )
+        let gray = try XCTUnwrap(PDFRaster.luminance(
+            data: pdf, pageIndex: 0, pixelWidth: 799, pixelHeight: 1199,
+            rotation: 0, cropToContent: true, marginPx: 16
+        ))
+        XCTAssertGreaterThan(blackFraction(gray), 0.02)
+        XCTAssertTrue(edgeIsWhite(gray, width: 799, height: 1199, inset: 10))
+    }
+
+    func testMultiPageCargoSampleKeepsPagesSeparate() throws {
+        let pdf = PDFBuilder.multiPageCargoSample()
+        XCTAssertEqual(PDFPages.pageCount(pdf), 2)
+        XCTAssertEqual(PDFPlacement.pages(count: 2, selected: 0, allPages: true), [0, 1])
+        let first = try XCTUnwrap(PDFRaster.luminance(
+            data: pdf, pageIndex: 0, pixelWidth: 200, pixelHeight: 300,
+            rotation: 270, cropToContent: true, marginPx: 4
+        ))
+        let second = try XCTUnwrap(PDFRaster.luminance(
+            data: pdf, pageIndex: 1, pixelWidth: 200, pixelHeight: 300,
+            rotation: 270, cropToContent: true, marginPx: 4
+        ))
+        XCTAssertNotEqual(first, second)
+        XCTAssertGreaterThan(blackFraction(first), 0.02)
+        XCTAssertGreaterThan(blackFraction(second), 0.01)
+    }
+
+    func testCargoRasterImageCropsAndRotates() throws {
+        let width = 400
+        let height = 400
+        var pixels = [UInt8](repeating: 255, count: width * height)
+        // Üstte yatay içerik, sol kenarda yön işareti. Alt %24 boş.
+        for y in 8..<300 {
+            for x in 10..<390 {
+                pixels[y * width + x] = 0
+            }
+        }
+        for y in 140..<170 {
+            for x in 16..<46 {
+                pixels[y * width + x] = 255
+            }
+        }
+        let png = try XCTUnwrap(PNGWriter.encodeGray(pixels: pixels, width: width, height: height))
+        let bounds = try XCTUnwrap(ImageRaster.contentBounds(data: png))
+        XCTAssertGreaterThan(bounds.width, bounds.height)
+        XCTAssertEqual(
+            PDFPlacement.cargoRotation(
+                content: PDFPlacement.Size(width: bounds.width, height: bounds.height),
+                label: PDFPlacement.Size(width: 100, height: 150)
+            ),
+            270
+        )
+        let gray = try XCTUnwrap(ImageRaster.luminance(
+            data: png, pixelWidth: 799, pixelHeight: 1199,
+            rotation: 270, cropToContent: true, marginPx: 16
+        ))
+        XCTAssertTrue(edgeIsWhite(gray, width: 799, height: 1199, inset: 10))
+        XCTAssertGreaterThan(blackFraction(gray), 0.2)
+    }
+
     func testSelectedPageRenders() throws {
         let pdf = PDFBuilder.make([
             PDFBuiltPage(width: 80, height: 80, stream: ""),
@@ -160,6 +290,25 @@ final class PDFRenderTests: XCTestCase {
         guard !pixels.isEmpty else { return 0 }
         let black = pixels.reduce(0) { $0 + ($1 < 128 ? 1 : 0) }
         return Double(black) / Double(pixels.count)
+    }
+
+    private func inkCount(_ pixels: [UInt8], width: Int, y0: Int, y1: Int) -> Int {
+        var count = 0
+        for y in y0..<y1 {
+            for x in 0..<width where pixels[y * width + x] < 128 {
+                count += 1
+            }
+        }
+        return count
+    }
+
+    private func edgeIsWhite(_ pixels: [UInt8], width: Int, height: Int, inset: Int) -> Bool {
+        for y in 0..<height {
+            for x in 0..<width where x < inset || y < inset || x >= width - inset || y >= height - inset {
+                if pixels[y * width + x] < 250 { return false }
+            }
+        }
+        return true
     }
 
     private func verticalRun(_ bitmap: MonoBitmap) -> (x: Int, width: Int)? {

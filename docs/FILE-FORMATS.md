@@ -24,7 +24,7 @@ ArgoBar'ın her biri kapalı, kendine ait bir format kullanıyor. Bu yüzden en 
 | `.nlbl` | NiceLabel 2017+ / Loftware, ZebraDesigner 3 | 🔶 en iyi çaba | ZIP içinde XML + görseller → `LabelDocument`'e çevir |
 | `.lbl` | NiceLabel 6 ve öncesi (eski) | ❌ doğrudan değil | Kapalı ikili format. Yol: NiceLabel'da aç → **Farklı Kaydet .nlbl** (yeni sürümse) ya da **Dosyaya yazdır → .prn** |
 | `.prn` | Herhangi bir Windows etiket programının "dosyaya yazdır" çıktısı | 🔶 | PPLB/EPL komutlarını çözümle: `A` metin, `B` barkod, `b` QR, `LO`/`X` çizgi-kutu, `GW` görsel → öğeler |
-| `.pdf` `.png` `.jpg` | taranmış / dışa aktarılmış etiket | ✅ | Altlık görsel. PDF, öğenin yazıcı noktası ölçüsünde vektörden çizilir (203 dpi, varsayılan eşik). 100×150 ve 100×100 kargo şablonunda tam sayfa oturur. |
+| `.pdf` `.png` `.jpg` | taranmış / dışa aktarılmış etiket | ✅ | Altlık görsel. PDF, öğenin yazıcı noktası ölçüsünde vektörden çizilir (203 dpi, varsayılan eşik). Kargo bırakınca 100×150 seçilir, içerik kırpılır, yataysa 90° sola döner, 2 mm pay kalır. |
 | `.csv` | Excel vb. | TASK-04 | toplu baskı verisi |
 
 ### Neden `.prn` önemli
