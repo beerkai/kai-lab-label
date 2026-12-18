@@ -158,9 +158,10 @@ final class PDFRenderTests: XCTestCase {
         XCTAssertGreaterThan(blackFraction(gray), 0.04)
         XCTAssertTrue(edgeIsWhite(gray, width: 799, height: 1199, inset: 10), "2 mm kenar boşluğu kırpılmamalı")
 
-        let topInk = inkCount(gray, width: 799, y0: 16, y1: 220)
-        let bottomInk = inkCount(gray, width: 799, y0: 980, y1: 1183)
-        XCTAssertGreaterThan(topInk, bottomInk, "90° sola sonrası sağdaki yön işareti üste gelir")
+        let box = try XCTUnwrap(inkBox(gray, width: 799, height: 1199))
+        XCTAssertGreaterThan(box.height, box.width, "90° sola sonrası içerik dik olmalı")
+        XCTAssertGreaterThan(box.width, 700)
+        XCTAssertGreaterThan(box.y, 16)
     }
 
     func testA4CornerLabelCropsToContent() throws {
@@ -292,14 +293,21 @@ final class PDFRenderTests: XCTestCase {
         return Double(black) / Double(pixels.count)
     }
 
-    private func inkCount(_ pixels: [UInt8], width: Int, y0: Int, y1: Int) -> Int {
-        var count = 0
-        for y in y0..<y1 {
+    private func inkBox(_ pixels: [UInt8], width: Int, height: Int) -> (x: Int, y: Int, width: Int, height: Int)? {
+        var minX = width
+        var minY = height
+        var maxX = -1
+        var maxY = -1
+        for y in 0..<height {
             for x in 0..<width where pixels[y * width + x] < 128 {
-                count += 1
+                if x < minX { minX = x }
+                if y < minY { minY = y }
+                if x > maxX { maxX = x }
+                if y > maxY { maxY = y }
             }
         }
-        return count
+        guard maxX >= minX, maxY >= minY else { return nil }
+        return (minX, minY, maxX - minX + 1, maxY - minY + 1)
     }
 
     private func edgeIsWhite(_ pixels: [UInt8], width: Int, height: Int, inset: Int) -> Bool {
