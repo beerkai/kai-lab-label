@@ -89,7 +89,7 @@ public enum PDFRaster {
         )
     }
 
-    /// `rotation` saat yönü ek dönüş: 0, 90, 180, 270. `marginPx` her kenarda boşluk bırakır.
+    /// `rotation` ek dönüş: 90 görsel olarak sola, 270 sağa. `marginPx` her kenarda boşluk bırakır.
     public static func luminance(
         data: Data,
         pageIndex: Int,

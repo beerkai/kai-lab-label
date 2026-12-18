@@ -191,8 +191,8 @@ extension ElementInspector {
                 .foregroundStyle(Theme.textSecondary)
         }
         HStack(spacing: Theme.Space.s6) {
-            Button("90° sola") { turnCargo(img, by: 270) }
-            Button("90° sağa") { turnCargo(img, by: 90) }
+            Button("90° sola") { turnCargo(img, by: 90) }
+            Button("90° sağa") { turnCargo(img, by: 270) }
             Button("180°") { turnCargo(img, by: 180) }
         }
         .buttonStyle(.bordered)

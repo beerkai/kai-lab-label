@@ -145,15 +145,15 @@ public enum ImageRaster {
         return (out, cw, ch)
     }
 
-    /// Saat yönü 90 / 180 / 270. Satır 0 üsttedir.
+    /// PDFRaster ile aynı görsel yön: 90 sola, 270 sağa. Satır 0 üsttedir.
     private static func rotate(_ pixels: [UInt8], width: Int, height: Int, clockwise: Int) -> (pixels: [UInt8], width: Int, height: Int) {
         switch clockwise {
         case 90:
             var out = [UInt8](repeating: 255, count: width * height)
             for y in 0..<height {
                 for x in 0..<width {
-                    let nx = height - 1 - y
-                    let ny = x
+                    let nx = y
+                    let ny = width - 1 - x
                     out[ny * height + nx] = pixels[y * width + x]
                 }
             }
@@ -162,8 +162,8 @@ public enum ImageRaster {
             var out = [UInt8](repeating: 255, count: width * height)
             for y in 0..<height {
                 for x in 0..<width {
-                    let nx = y
-                    let ny = width - 1 - x
+                    let nx = height - 1 - y
+                    let ny = x
                     out[ny * height + nx] = pixels[y * width + x]
                 }
             }

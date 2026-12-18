@@ -459,7 +459,7 @@ public struct ImageContent: Codable, Equatable {
     /// Sayfayı kutuya sığdırmadan önce 90° sağa çevir. Etiket ölçüsü değişmez.
     /// Eski dosyalar için durur; asıl açı `pdfRotation`.
     public var quarterTurn: Bool
-    /// PDF / kargo görseli ek dönüşü, saat yönü: 0, 90, 180, 270.
+    /// PDF / kargo görseli ek dönüşü: 0, 90 sola, 180, 270 sağa.
     public var pdfRotation: Int
     /// Sığdırırken bırakılan kenar boşluğu (mm). Kargo varsayılanı 2.
     public var fitMarginMM: Double

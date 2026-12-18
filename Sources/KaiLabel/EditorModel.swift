@@ -2211,7 +2211,7 @@ final class EditorModel: ObservableObject {
         let pdf = PDFBuilder.labelZoomSquareSample()
         var image = ImageContent.imported(pdf)
         image.cropToContent = true
-        image.setPDFRotation(270)
+        image.setPDFRotation(90)
         image.fitMarginMM = PDFPlacement.cargoMarginMM
         image.tone = .threshold
         doc.elements = [

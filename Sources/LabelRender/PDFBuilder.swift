@@ -86,28 +86,26 @@ public enum PDFBuilder {
         ])
     }
 
-    /// Yatay sentetik etiket. Sol kenarda yön işareti; metin 90° sağa yatıktır.
-    /// 90° sola çevrilince işaret üste, yazı dik hale gelir.
+    /// Yatay sentetik etiket. Sağ kenarda yön işareti; metin 90° sağa yatık ve kutunun içindedir.
+    /// 90° sola çevrilince işaret üste gelir.
     private static func syntheticLandscapeLabel(width: Double, height: Double) -> String {
         """
         0 0 0 RG
         1.6 w
         2 2 \(fmt(width - 4)) \(fmt(height - 4)) re S
         0 0 0 rg
-        8 \(fmt(height / 2 - 10)) 20 20 re f
+        \(fmt(width - 32)) \(fmt(height / 2 - 10)) 20 20 re f
         q
-        0 -1 1 0 \(fmt(width - 36)) 28 cm
+        0 -1 1 0 \(fmt(width - 48)) \(fmt(height - 28)) cm
         BT
-        /F1 16 Tf
+        /F1 14 Tf
         0 0 Td
         (KARGO) Tj
-        /F1 11 Tf
-        0 -16 Td
-        (ORNEK MAHALLE) Tj
+        /F1 10 Tf
         0 -14 Td
+        (ORNEK) Tj
+        0 -12 Td
         (ALICI) Tj
-        0 -14 Td
-        (GONDERICI) Tj
         ET
         Q
         16 18 3 70 re f

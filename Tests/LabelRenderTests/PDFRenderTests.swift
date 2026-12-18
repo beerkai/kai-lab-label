@@ -123,11 +123,11 @@ final class PDFRenderTests: XCTestCase {
         ])
         let ccw = try XCTUnwrap(PDFRaster.luminance(
             data: pdf, pageIndex: 0, pixelWidth: 100, pixelHeight: 200,
-            rotation: 270, cropToContent: false, marginPx: 0
+            rotation: 90, cropToContent: false, marginPx: 0
         ))
         let cw = try XCTUnwrap(PDFRaster.luminance(
             data: pdf, pageIndex: 0, pixelWidth: 100, pixelHeight: 200,
-            rotation: 90, cropToContent: false, marginPx: 0
+            rotation: 270, cropToContent: false, marginPx: 0
         ))
         XCTAssertLessThan(ccw[100 * 100 + 8], 40, "90° sola: üst kenar sola gelir")
         XCTAssertGreaterThan(ccw[100 * 100 + 90], 200)
@@ -148,7 +148,7 @@ final class PDFRenderTests: XCTestCase {
         XCTAssertLessThan(bounds.y + bounds.height, 0.82)
 
         let rotation = PDFPlacement.cargoRotation(content: bounds.sizeMM, label: PDFPlacement.Size(width: 100, height: 150))
-        XCTAssertEqual(rotation, 270)
+        XCTAssertEqual(rotation, 90)
 
         let gray = try XCTUnwrap(PDFRaster.luminance(
             data: pdf, pageIndex: 0, pixelWidth: 799, pixelHeight: 1199,
@@ -160,7 +160,7 @@ final class PDFRenderTests: XCTestCase {
 
         let topInk = inkCount(gray, width: 799, y0: 16, y1: 220)
         let bottomInk = inkCount(gray, width: 799, y0: 980, y1: 1183)
-        XCTAssertGreaterThan(topInk, bottomInk, "90° sola sonrası yön işareti üstte kalmalı")
+        XCTAssertGreaterThan(topInk, bottomInk, "90° sola sonrası sağdaki yön işareti üste gelir")
     }
 
     func testA4CornerLabelCropsToContent() throws {
@@ -171,11 +171,11 @@ final class PDFRenderTests: XCTestCase {
         XCTAssertGreaterThan(bounds.widthMM, bounds.heightMM)
         XCTAssertEqual(
             PDFPlacement.cargoRotation(content: bounds.sizeMM, label: PDFPlacement.Size(width: 100, height: 150)),
-            270
+            90
         )
         let gray = try XCTUnwrap(PDFRaster.luminance(
             data: pdf, pageIndex: 0, pixelWidth: 799, pixelHeight: 1199,
-            rotation: 270, cropToContent: true, marginPx: 16
+            rotation: 90, cropToContent: true, marginPx: 16
         ))
         XCTAssertGreaterThan(blackFraction(gray), 0.03)
         XCTAssertTrue(edgeIsWhite(gray, width: 799, height: 1199, inset: 10))
@@ -203,11 +203,11 @@ final class PDFRenderTests: XCTestCase {
         XCTAssertEqual(PDFPlacement.pages(count: 2, selected: 0, allPages: true), [0, 1])
         let first = try XCTUnwrap(PDFRaster.luminance(
             data: pdf, pageIndex: 0, pixelWidth: 200, pixelHeight: 300,
-            rotation: 270, cropToContent: true, marginPx: 4
+            rotation: 90, cropToContent: true, marginPx: 4
         ))
         let second = try XCTUnwrap(PDFRaster.luminance(
             data: pdf, pageIndex: 1, pixelWidth: 200, pixelHeight: 300,
-            rotation: 270, cropToContent: true, marginPx: 4
+            rotation: 90, cropToContent: true, marginPx: 4
         ))
         XCTAssertNotEqual(first, second)
         XCTAssertGreaterThan(blackFraction(first), 0.02)
@@ -231,17 +231,17 @@ final class PDFRenderTests: XCTestCase {
         }
         let png = try XCTUnwrap(PNGWriter.encodeGray(pixels: pixels, width: width, height: height))
         let bounds = try XCTUnwrap(ImageRaster.contentBounds(data: png))
-        XCTAssertGreaterThan(bounds.width, bounds.height)
+        XCTAssertGreaterThan(bounds.widthMM, bounds.heightMM)
         XCTAssertEqual(
             PDFPlacement.cargoRotation(
-                content: PDFPlacement.Size(width: bounds.width, height: bounds.height),
+                content: PDFPlacement.Size(width: bounds.widthMM, height: bounds.heightMM),
                 label: PDFPlacement.Size(width: 100, height: 150)
             ),
-            270
+            90
         )
         let gray = try XCTUnwrap(ImageRaster.luminance(
             data: png, pixelWidth: 799, pixelHeight: 1199,
-            rotation: 270, cropToContent: true, marginPx: 16
+            rotation: 90, cropToContent: true, marginPx: 16
         ))
         XCTAssertTrue(edgeIsWhite(gray, width: 799, height: 1199, inset: 10))
         XCTAssertGreaterThan(blackFraction(gray), 0.2)

@@ -51,17 +51,18 @@ public enum PDFPlacement {
         return turned + 0.02 < direct
     }
 
-    /// Kargo dönüştürücü: kırpılmış içerik yatay ve etiket dikeyse 90° sola (270° saat yönü).
-    /// LabelZoom / HepsiJET sayfalarında metin kaynakta 90° sağa yatıktır; sola çevirmek dikleştirir.
+    /// Kargo dönüştürücü: kırpılmış içerik yatay ve etiket dikeyse 90° sola.
+    /// Çizicide `90` görsel olarak saat yönünün tersidir. LabelZoom / HepsiJET yazısı böyle dikleşir.
     public static func cargoRotation(content: Size, label: Size) -> Int {
-        let contentLandscape = content.width > content.height + 0.4
-        let contentPortrait = content.height > content.width + 0.4
-        let labelPortrait = label.height > label.width + 0.4
-        let labelLandscape = label.width > label.height + 0.4
-        if contentLandscape && labelPortrait { return 270 }
-        if contentPortrait && labelLandscape { return 90 }
+        let slack = 0.4
+        let contentLandscape = content.width > content.height + slack
+        let contentPortrait = content.height > content.width + slack
+        let labelPortrait = label.height > label.width + slack
+        let labelLandscape = label.width > label.height + slack
+        if contentLandscape && labelPortrait { return 90 }
+        if contentPortrait && labelLandscape { return 270 }
         if prefersQuarterTurn(page: content, label: label) {
-            return contentLandscape ? 270 : 90
+            return contentLandscape ? 90 : 270
         }
         return 0
     }

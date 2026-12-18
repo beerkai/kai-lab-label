@@ -5,8 +5,8 @@ final class CargoFitTests: XCTestCase {
     func testLandscapeContentOnPortraitCargoRotatesCounterClockwise() {
         let content = PDFPlacement.Size(width: 95.5, height: 74.3)
         let label = PDFPlacement.Size(width: 100, height: 150)
-        XCTAssertEqual(PDFPlacement.cargoRotation(content: content, label: label), 270)
-        let turned = PDFPlacement.rotated(content, degrees: 270)
+        XCTAssertEqual(PDFPlacement.cargoRotation(content: content, label: label), 90)
+        let turned = PDFPlacement.rotated(content, degrees: 90)
         XCTAssertEqual(turned.width, 74.3, accuracy: 0.001)
         XCTAssertEqual(turned.height, 95.5, accuracy: 0.001)
         XCTAssertLessThan(turned.width / turned.height, 1)
@@ -65,7 +65,7 @@ final class CargoFitTests: XCTestCase {
     }
 
     func testHundredByHundredFiftyFitUsesPortraitBox() {
-        let turned = PDFPlacement.rotated(PDFPlacement.Size(width: 95.5, height: 74.3), degrees: 270)
+        let turned = PDFPlacement.rotated(PDFPlacement.Size(width: 95.5, height: 74.3), degrees: 90)
         let fitted = PDFPlacement.fit(
             source: turned,
             into: PDFPlacement.Size(width: 100, height: 150),
