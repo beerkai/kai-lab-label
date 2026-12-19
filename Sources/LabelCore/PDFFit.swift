@@ -98,8 +98,17 @@ public enum PDFPlacement {
 
     /// 203 dpi kargo tuvali: 100×150 mm → 799×1199 dot.
     public static func cargoCanvasDots(dpi: Int = 203) -> (width: Int, height: Int) {
-        (Units.dots(LabelSizePreset.shipping100x150.widthMM, dpi: dpi),
-         Units.dots(LabelSizePreset.shipping100x150.heightMM, dpi: dpi))
+        cargoCanvasDots(preset: .shipping100x150, dpi: dpi)
+    }
+
+    /// Kargo sekmesi tuvali. Varsayılan 100×140 mm → 799×1119 dot.
+    public static func cargoDropCanvasDots(dpi: Int = 203) -> (width: Int, height: Int) {
+        cargoCanvasDots(preset: .shipping100x140, dpi: dpi)
+    }
+
+    public static func cargoCanvasDots(preset: LabelSizePreset, dpi: Int = 203) -> (width: Int, height: Int) {
+        (Units.dots(preset.widthMM, dpi: dpi),
+         Units.dots(preset.heightMM, dpi: dpi))
     }
 
     public static let cargoMarginMM: Double = 2

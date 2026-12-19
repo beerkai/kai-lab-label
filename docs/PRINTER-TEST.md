@@ -153,3 +153,10 @@ KI7 yazıcının E2PROM ayarıdır. Yanlış tür (ribon beklenirken ribon yok) 
 - [ ] Barkod ve karekod eşik ile okunuyor mu? 90° sağa / sola ile yön düzeltiliyor mu?
 - [ ] Çok sayfalı PDF: sayfa değişiyor mu, **Her sayfa bir etiket** hepsini basıyor mu?
 - [ ] 50×50 tuvale logo PDF bırakmak eski gibi öğe olarak mı duruyor?
+
+## 16. v1.2.1 — Kargo sekmesi (gerçek yazıcı)
+
+- [ ] Kargo sekmesine bir kargo PDF bırak. Şablon listesine yeni dosya düşmedi mi, ölçü 100×140 mü, baskı türü Direkt termal mi?
+- [ ] 100×150 mm stokta bas. Boş etiket atlıyor mu? Barkod okunuyor mu?
+- [ ] 100×150 ve 100×100 ölçüleri hâlâ seçiliyor mu? Ribonlu'ya alınca KI71 gidiyor mu?
+- [ ] Bas sekmesine PDF bırakınca Kargo sekmesi açılıyor mu? Tasarla'da 50×50 tuvale logo PDF bırakmak eski gibi mi?

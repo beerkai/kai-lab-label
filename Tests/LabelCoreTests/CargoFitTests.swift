@@ -58,6 +58,94 @@ final class CargoFitTests: XCTestCase {
         XCTAssertEqual(PDFPlacement.cargoMarginMM, 2)
     }
 
+    func testCargoDropDefaultIsHundredByHundredForty() {
+        XCTAssertEqual(CargoConverter.defaultPreset.id, "100x140")
+        XCTAssertEqual(CargoConverter.defaultPreset.widthMM, 100)
+        XCTAssertEqual(CargoConverter.defaultPreset.heightMM, 140)
+        XCTAssertEqual(Units.dots(140, dpi: 203), 1119)
+        let drop = PDFPlacement.cargoDropCanvasDots()
+        XCTAssertEqual(drop.width, 799)
+        XCTAssertEqual(drop.height, 1119)
+        XCTAssertEqual(LabelSizePreset.matching(widthMM: 100, heightMM: 140)?.id, "100x140")
+        XCTAssertTrue(LabelSizePreset.shipping(widthMM: 100, heightMM: 140))
+        XCTAssertEqual(LabelSizePreset.matching(widthMM: 100, heightMM: 150)?.id, "100x150")
+        XCTAssertTrue(LabelSizePreset.shipping(widthMM: 100, heightMM: 150))
+    }
+
+    func testCargoDropDefaultsToDirectThermalAndKeepsTemplateRibbon() {
+        let fresh = LabelDocument.newTemplate()
+        XCTAssertEqual(fresh.printSettings.media, .ribbon)
+        XCTAssertEqual(PrintSettings().media, .ribbon)
+        XCTAssertEqual(LabelDocument.cargoTemplate(.shipping100x150).printSettings.media, .ribbon)
+
+        let empty = CargoConverter.emptyDocument()
+        XCTAssertEqual(empty.widthMM, 100)
+        XCTAssertEqual(empty.heightMM, 140)
+        XCTAssertEqual(empty.widthDots, 799)
+        XCTAssertEqual(empty.heightDots, 1119)
+        XCTAssertEqual(empty.printSettings.media, .directThermal)
+        XCTAssertEqual(CargoConverter.defaultMedia, .directThermal)
+
+        let prepared = CargoConverter.prepare(
+            data: Data("%PDF-1.4\n".utf8),
+            name: "HepsiJet",
+            content: PDFPlacement.Size(width: 95.5, height: 74.3),
+            pageCount: 1
+        )
+        XCTAssertEqual(prepared.widthMM, 100)
+        XCTAssertEqual(prepared.heightMM, 140)
+        XCTAssertEqual(prepared.printSettings.media, .directThermal)
+        XCTAssertEqual(prepared.elements.count, 1)
+        guard case .image(let image) = prepared.elements[0].content else {
+            return XCTFail("kargo görseli yok")
+        }
+        XCTAssertTrue(image.cropToContent)
+        XCTAssertEqual(image.fitMarginMM, 2)
+        XCTAssertEqual(image.tone, .threshold)
+        XCTAssertEqual(image.effectivePDFRotation, 90)
+        XCTAssertEqual(prepared.elements[0].frame, MMRect(x: 0, y: 0, width: 100, height: 140))
+    }
+
+    func testCargoDropFitUsesHundredByHundredFortyBox() {
+        let turned = PDFPlacement.rotated(PDFPlacement.Size(width: 95.5, height: 74.3), degrees: 90)
+        let fitted = PDFPlacement.fit(
+            source: turned,
+            into: PDFPlacement.Size(width: 100, height: 140),
+            marginMM: 2
+        )
+        XCTAssertGreaterThanOrEqual(fitted.x, 2 - 0.001)
+        XCTAssertGreaterThanOrEqual(fitted.y, 2 - 0.001)
+        XCTAssertLessThanOrEqual(fitted.x + fitted.width, 98.001)
+        XCTAssertLessThanOrEqual(fitted.y + fitted.height, 138.001)
+        XCTAssertGreaterThan(fitted.height, fitted.width)
+        XCTAssertEqual(
+            PDFPlacement.cargoRotation(
+                content: PDFPlacement.Size(width: 95.5, height: 74.3),
+                label: PDFPlacement.Size(width: 100, height: 140)
+            ),
+            90
+        )
+    }
+
+    func testCargoResizeKeepsDirectThermalAndHundredFiftyPreset() {
+        let prepared = CargoConverter.prepare(
+            data: Data("%PDF-1.4\n".utf8),
+            name: "Kargo",
+            content: PDFPlacement.Size(width: 100, height: 140),
+            pageCount: 2
+        )
+        XCTAssertTrue({
+            if case .image(let image) = prepared.elements[0].content { return image.printAllPages }
+            return false
+        }())
+        let tall = CargoConverter.resize(prepared, to: .shipping100x150, content: PDFPlacement.Size(width: 100, height: 150))
+        XCTAssertEqual(tall.heightMM, 150)
+        XCTAssertEqual(tall.heightDots, 1199)
+        XCTAssertEqual(tall.printSettings.media, .directThermal)
+        XCTAssertEqual(LabelDocument.cargoTemplate(.shipping100x150).heightMM, 150)
+        XCTAssertEqual(LabelDocument.newTemplate().printSettings.media, .ribbon)
+    }
+
     func testMultiPagePlanStillPrintsEveryPage() {
         XCTAssertEqual(PDFPlacement.pages(count: 3, selected: 1, allPages: true), [0, 1, 2])
         XCTAssertEqual(PDFPlacement.pages(count: 3, selected: 1, allPages: false), [1])

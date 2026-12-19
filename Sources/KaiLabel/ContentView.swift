@@ -19,6 +19,7 @@ struct ContentView: View {
                 switch model.mode {
                 case .print: BasModeView()
                 case .quick: QuickPrintView()
+                case .cargo: CargoModeView()
                 case .design: DesignModeView()
                 }
             }

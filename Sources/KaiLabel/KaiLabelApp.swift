@@ -66,6 +66,8 @@ struct KaiLabelApp: App {
                     .keyboardShortcut("1")
                 Button("Toplu") { model.mode = .quick }
                     .keyboardShortcut("3")
+                Button("Kargo") { model.mode = .cargo }
+                    .keyboardShortcut("4")
                 Button("Tasarla") { model.mode = .design }
                     .keyboardShortcut("2")
                 Divider()
