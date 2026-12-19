@@ -114,7 +114,7 @@ public final class LabelRenderer {
             try drawQR(q, value: TemplateEngine.resolve(q.value, tctx), in: r, ctx: ctx)
 
         case .image(let img):
-            try drawImage(img, name: el.name, in: r, ctx: ctx, pdfPage: pdfPage)
+            try drawImage(img, name: el.name, in: r, ctx: ctx, pdfPage: pdfPage, dpi: dpi)
 
         case .line(let l):
             let t = max(1, d(l.thicknessMM, dpi))
@@ -309,9 +309,11 @@ public final class LabelRenderer {
         }
     }
 
-    private func drawImage(_ img: ImageContent, name: String, in r: CGRect, ctx: CGContext, pdfPage: Int?) throws {
+    private func drawImage(_ img: ImageContent, name: String, in r: CGRect, ctx: CGContext, pdfPage: Int?, dpi: Int) throws {
         let pixelsWide = max(1, Int(r.width.rounded()))
         let pixelsHigh = max(1, Int(r.height.rounded()))
+        let marginPx = img.fitMarginMM > 0 ? max(0, Units.dots(img.fitMarginMM, dpi: dpi)) : 0
+        let rotation = img.effectivePDFRotation
         let gray: [UInt8]
         if ImageKind.isPDF(img.data) {
             // Sayfa, öğenin yazıcı noktası ölçüsünde vektörden çizilir. 72 dpi ara görüntü yok.
@@ -320,12 +322,23 @@ public final class LabelRenderer {
                 pageIndex: pdfPage ?? img.pageIndex,
                 pixelWidth: pixelsWide,
                 pixelHeight: pixelsHigh,
-                quarterTurn: img.quarterTurn,
-                cropToContent: img.cropToContent
+                rotation: rotation,
+                cropToContent: img.cropToContent,
+                marginPx: marginPx
             ) else { throw RenderError.imageDecodeFailed(name) }
             gray = raster
         } else if ImageKind.isSVG(img.data), let svg = String(data: img.data, encoding: .utf8),
            let raster = SVGRaster.luminance(svg: svg, width: pixelsWide, height: pixelsHigh) {
+            gray = raster
+        } else if img.cropToContent || rotation != 0 || marginPx > 0,
+                  let raster = ImageRaster.luminance(
+                    data: img.data,
+                    pixelWidth: pixelsWide,
+                    pixelHeight: pixelsHigh,
+                    rotation: rotation,
+                    cropToContent: img.cropToContent,
+                    marginPx: marginPx
+                  ) {
             gray = raster
         } else if let cg = decodeBitmap(img.data, name: name) {
             gray = grayscale(cg, width: pixelsWide, height: pixelsHigh)

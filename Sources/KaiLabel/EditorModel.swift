@@ -631,40 +631,116 @@ final class EditorModel: ObservableObject {
         return true
     }
 
-    /// Kargo PDF'i seç. Açık şablon 100×150 veya 100×100 değilse yeni 100×150 açılır.
+    /// Kargo PDF'i seç. 100×150 şablona kırpar, gerekirse 90° sola çevirir.
     func addCargoPDF() {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.pdf]
-        guard panel.runModal() == .OK, let url = panel.url, let data = try? Data(contentsOf: url), ImageKind.isPDF(data) else { return }
-        if !LabelSizePreset.shipping(widthMM: document.widthMM, heightMM: document.heightMM) {
-            guard newCargoTemplate(.shipping100x150) else { return }
-        }
-        placePDF(data, name: url.deletingPathExtension().lastPathComponent)
+        var types: [UTType] = [.pdf, .png, .jpeg]
+        if let tiff = UTType(filenameExtension: "tif") { types.append(tiff) }
+        panel.allowedContentTypes = types
+        guard panel.runModal() == .OK, let url = panel.url, let data = try? Data(contentsOf: url), ImageKind.isCargoSource(data) else { return }
+        convertCargo(data, name: url.deletingPathExtension().lastPathComponent)
     }
 
-    /// Finder'dan bırakılan dosyalar. PDF kargo etiketine tam sayfa yerleşir.
+    /// Finder'dan bırakılan dosyalar. Kargo PDF / görsel 100×150'ye çevrilir.
+    /// Tasarla tuvalinde kargo ölçüsü değilse PDF eski gibi öğe olarak yerleşir.
     @discardableResult
     func importDroppedFiles(_ urls: [URL], ontoCanvas: Bool) -> Bool {
         var handled = false
         for url in urls {
             let ext = url.pathExtension.lowercased()
-            if ext == "pdf" {
-                guard let data = try? Data(contentsOf: url), ImageKind.isPDF(data) else { continue }
-                let name = url.deletingPathExtension().lastPathComponent
-                if !ontoCanvas, !LabelSizePreset.shipping(widthMM: document.widthMM, heightMM: document.heightMM) {
-                    guard newCargoTemplate(.shipping100x150) else { continue }
+            let data = try? Data(contentsOf: url)
+            let name = url.deletingPathExtension().lastPathComponent
+            if let data, ImageKind.isPDF(data) || ext == "pdf" {
+                guard ImageKind.isPDF(data) else { continue }
+                let cargoCanvas = LabelSizePreset.shipping(widthMM: document.widthMM, heightMM: document.heightMM)
+                if ontoCanvas && !cargoCanvas {
+                    placePDF(data, name: name.isEmpty ? "Kargo etiketi" : name)
+                } else {
+                    convertCargo(data, name: name.isEmpty ? "Kargo etiketi" : name)
                 }
-                placePDF(data, name: name.isEmpty ? "Kargo etiketi" : name)
+                handled = true
+            } else if let data, ImageKind.isRasterImage(data) || ["png", "jpg", "jpeg", "tif", "tiff"].contains(ext) {
+                guard ImageKind.isRasterImage(data) else { continue }
+                if ontoCanvas && !LabelSizePreset.shipping(widthMM: document.widthMM, heightMM: document.heightMM) {
+                    placeRaster(data, name: name.isEmpty ? "Görsel" : name)
+                } else {
+                    convertCargo(data, name: name.isEmpty ? "Kargo etiketi" : name)
+                }
                 handled = true
             } else if !ontoCanvas, let imported = library.importFile(url) {
                 loadTemplate(TemplateItem(url: imported.url, document: imported.doc, modified: Date()))
                 handled = true
             }
         }
-        if !handled, urls.contains(where: { $0.pathExtension.lowercased() == "pdf" }) {
-            status = "PDF okunamadı"
+        if !handled, urls.contains(where: { ["pdf", "png", "jpg", "jpeg"].contains($0.pathExtension.lowercased()) }) {
+            status = "Dosya okunamadı"
         }
         return handled
+    }
+
+    /// Kargo kaynağını 100×150 mm etikete hazırlar: kırp, gerekirse 90° sola, 2 mm kenar, eşik.
+    func convertCargo(_ data: Data, name: String) {
+        let onPortraitCargo = abs(document.widthMM - 100) < 0.05 && abs(document.heightMM - 150) < 0.05
+        if !onPortraitCargo {
+            guard newCargoTemplate(.shipping100x150) else { return }
+        }
+        let label = PDFPlacement.Size(width: document.widthMM, height: document.heightMM)
+        let content = cargoContentSize(data) ?? label
+        var image = ImageContent.imported(data)
+        image.cropToContent = true
+        image.setPDFRotation(PDFPlacement.cargoRotation(content: content, label: label))
+        image.fitMarginMM = PDFPlacement.cargoMarginMM
+        image.tone = .threshold
+        if ImageKind.isPDF(data) {
+            let pages = PDFPages.pageCount(data)
+            image.printAllPages = pages > 1
+        }
+        let element = LabelElement(
+            name: name,
+            frame: MMRect(x: 0, y: 0, width: document.widthMM, height: document.heightMM),
+            content: .image(image)
+        )
+        undoAction = "Kargo"
+        document.elements = [element]
+        undoAction = "Düzenle"
+        selectOnly(element.id)
+        mode = .design
+        inspectorTab = "Öğe"
+        showMonoPreview = true
+        if ImageKind.isPDF(data) {
+            let pages = PDFPages.pageCount(data)
+            if pages > 1 {
+                status = "\(pages) sayfa 100×150'ye hazır. Bir sayfa seç veya hepsini bas."
+                return
+            }
+        }
+        status = "100×150 kargo etiketi hazır"
+    }
+
+    private func cargoContentSize(_ data: Data) -> PDFPlacement.Size? {
+        if ImageKind.isPDF(data), let bounds = PDFRaster.contentBounds(data: data, pageIndex: 0) {
+            return bounds.sizeMM
+        }
+        if ImageKind.isRasterImage(data), let bounds = ImageRaster.contentBounds(data: data) {
+            return bounds.sizeMM
+        }
+        if let info = PDFPages.info(data, page: 0) {
+            return PDFPlacement.Size(width: info.displayWidthMM, height: info.displayHeightMM)
+        }
+        return nil
+    }
+
+    private func placeRaster(_ data: Data, name: String) {
+        let el = LabelElement(
+            name: name,
+            frame: MMRect(x: 5, y: 5, width: 30, height: 30),
+            content: .image(ImageContent.imported(data))
+        )
+        undoAction = "Ekle"
+        document.elements.append(el)
+        undoAction = "Düzenle"
+        selectOnly(el.id)
+        mode = .design
     }
 
     /// PDF'i etikete yerleştirir. Kargo ölçüsünde veya sayfa büyükse çerçeve tam sayfadır.
@@ -2132,12 +2208,17 @@ final class EditorModel: ObservableObject {
     func prepareCargoSnapshot() {
         var doc = LabelDocument.cargoTemplate(.shipping100x150)
         doc.printSettings.media = .ribbon
-        let pdf = PDFBuilder.cargoSample()
+        let pdf = PDFBuilder.labelZoomSquareSample()
+        var image = ImageContent.imported(pdf)
+        image.cropToContent = true
+        image.setPDFRotation(90)
+        image.fitMarginMM = PDFPlacement.cargoMarginMM
+        image.tone = .threshold
         doc.elements = [
             LabelElement(
                 name: "Kargo etiketi",
                 frame: MMRect(x: 0, y: 0, width: doc.widthMM, height: doc.heightMM),
-                content: .image(ImageContent.imported(pdf))
+                content: .image(image)
             )
         ]
         replaceDocumentForSnapshot(doc)

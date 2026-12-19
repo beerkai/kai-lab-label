@@ -44,6 +44,26 @@ public enum ImageKind {
         guard let text = String(data: head, encoding: .utf8)?.lowercased() else { return false }
         return text.contains("<svg")
     }
+
+    public static func isPNG(_ data: Data) -> Bool {
+        data.starts(with: Data([0x89, 0x50, 0x4E, 0x47]))
+    }
+
+    public static func isJPEG(_ data: Data) -> Bool {
+        data.starts(with: Data([0xFF, 0xD8, 0xFF]))
+    }
+
+    public static func isTIFF(_ data: Data) -> Bool {
+        data.starts(with: Data([0x49, 0x49, 0x2A, 0x00])) || data.starts(with: Data([0x4D, 0x4D, 0x00, 0x2A]))
+    }
+
+    public static func isRasterImage(_ data: Data) -> Bool {
+        isPNG(data) || isJPEG(data) || isTIFF(data)
+    }
+
+    public static func isCargoSource(_ data: Data) -> Bool {
+        isPDF(data) || isRasterImage(data)
+    }
 }
 
 /// Sıkıştırmasız gri PNG. Test ve küçük logo üretimi için; macOS kodlayıcısına bağlı değil.

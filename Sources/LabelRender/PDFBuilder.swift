@@ -26,6 +26,100 @@ public enum PDFBuilder {
         makePass(pages)
     }
 
+    /// LabelZoom benzeri 10×10 sayfa: içerik üst %76'da, yatay, metin 90° sağa yatık.
+    /// Gerçek müşteri verisi yoktur; ölçü ve yön örneğe göredir.
+    public static func labelZoomSquareSample() -> Data {
+        let side = 283.744
+        // PDF y yukarı: içerik üstte, alt ~%24 boş.
+        let stream = """
+        q
+        1 0 0 1 8 68 cm
+        \(syntheticLandscapeLabel(width: 268, height: 210))
+        Q
+        """
+        return make([PDFBuiltPage(width: side, height: side, stream: stream, usesHelvetica: true)])
+    }
+
+    /// A4 sayfanın sol üstünde yatay kargo etiketi.
+    public static func a4CornerSample() -> Data {
+        let stream = """
+        q
+        1 0 0 1 36 620 cm
+        \(syntheticLandscapeLabel(width: 260, height: 180))
+        Q
+        """
+        return make([PDFBuiltPage(width: 595.27, height: 841.89, stream: stream, usesHelvetica: true)])
+    }
+
+    /// Zaten dik 100×150 mm kargo PDF'i.
+    public static func portraitCargoSample() -> Data {
+        cargoSample()
+    }
+
+    /// İki sayfalık kargo PDF'i. İkinci sayfa dolu siyah değil, ayrı bir çerçeve.
+    public static func multiPageCargoSample() -> Data {
+        let side = 283.744
+        let first = """
+        q
+        1 0 0 1 8 68 cm
+        \(syntheticLandscapeLabel(width: 268, height: 210))
+        Q
+        """
+        let second = """
+        q
+        1 0 0 1 8 68 cm
+        0 0 0 RG
+        2 w
+        2 2 264 206 re S
+        0 0 0 rg
+        12 170 28 28 re f
+        BT
+        /F1 16 Tf
+        48 180 Td
+        (SAYFA 2) Tj
+        ET
+        Q
+        """
+        return make([
+            PDFBuiltPage(width: side, height: side, stream: first, usesHelvetica: true),
+            PDFBuiltPage(width: side, height: side, stream: second, usesHelvetica: true)
+        ])
+    }
+
+    /// Yatay sentetik etiket. Sağ kenarda yön işareti; metin 90° sağa yatık ve kutunun içindedir.
+    /// 90° sola çevrilince işaret üste gelir.
+    private static func syntheticLandscapeLabel(width: Double, height: Double) -> String {
+        """
+        0 0 0 RG
+        1.6 w
+        2 2 \(fmt(width - 4)) \(fmt(height - 4)) re S
+        0 0 0 rg
+        \(fmt(width - 32)) \(fmt(height / 2 - 10)) 20 20 re f
+        q
+        0 -1 1 0 \(fmt(width - 48)) \(fmt(height - 28)) cm
+        BT
+        /F1 14 Tf
+        0 0 Td
+        (KARGO) Tj
+        /F1 10 Tf
+        0 -14 Td
+        (ORNEK) Tj
+        0 -12 Td
+        (ALICI) Tj
+        ET
+        Q
+        16 18 3 70 re f
+        22 18 1.5 70 re f
+        27 18 4 70 re f
+        34 18 1.5 70 re f
+        39 18 3 70 re f
+        46 18 1.5 70 re f
+        51 18 5 70 re f
+        60 18 1.5 70 re f
+        65 18 3 70 re f
+        """
+    }
+
     /// 100×150 mm kargo görüntüsü. Ekran görüntüsü tuvali için.
     public static func cargoSample() -> Data {
         let width = 100.0 * 72.0 / 25.4

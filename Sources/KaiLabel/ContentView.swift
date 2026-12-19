@@ -67,6 +67,9 @@ struct ContentView: View {
             }
         }
         .onOpenURL { model.openExternal($0) }
+        .dropDestination(for: URL.self) { urls, _ in
+            model.importDroppedFiles(urls, ontoCanvas: false)
+        }
         .onAppear {
             WindowSnapshot.runIfRequested(model: model)
             model.queueOnboardingIfNeeded()

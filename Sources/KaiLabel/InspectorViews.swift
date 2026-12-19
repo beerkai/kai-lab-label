@@ -133,8 +133,8 @@ struct ElementInspector: View {
                 Text("PNG, SVG veya PDF. Önizleme 1-bit.")
                     .font(Theme.Typo.caption)
                     .foregroundStyle(Theme.textSecondary)
-                if ImageKind.isPDF(img.data) {
-                    pdfControls(img)
+                if ImageKind.isPDF(img.data) || img.cropToContent || img.fitMarginMM > 0 || img.effectivePDFRotation != 0 {
+                    cargoControls(img)
                 }
                 PillPicker(items: ImageTone.allCases, selection: Binding(
                     get: { img.tone },
@@ -183,18 +183,20 @@ struct ElementInspector: View {
 
 extension ElementInspector {
     @ViewBuilder
-    fileprivate func pdfControls(_ img: ImageContent) -> some View {
-        let pages = PDFPages.pageCount(img.data)
+    fileprivate func cargoControls(_ img: ImageContent) -> some View {
+        let pages = ImageKind.isPDF(img.data) ? PDFPages.pageCount(img.data) : 1
         if let info = PDFPages.info(img.data, page: min(img.pageIndex, max(0, pages - 1))) {
             Text(String(format: "Sayfa %.0f × %.0f mm", info.displayWidthMM.rounded(), info.displayHeightMM.rounded()))
                 .font(Theme.Typo.caption)
                 .foregroundStyle(Theme.textSecondary)
         }
-        Button("90° döndür") {
-            var copy = img
-            copy.quarterTurn.toggle()
-            element.content = .image(copy)
+        HStack(spacing: Theme.Space.s6) {
+            Button("90° sola") { turnCargo(img, by: 90) }
+            Button("90° sağa") { turnCargo(img, by: 270) }
+            Button("180°") { turnCargo(img, by: 180) }
         }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
         if pages > 1 {
             Stepper(value: Binding(
                 get: { img.pageIndex },
@@ -211,18 +213,28 @@ extension ElementInspector {
             get: { img.cropToContent },
             set: { var copy = img; copy.cropToContent = $0; element.content = .image(copy) }
         ))
-        Text("Beyaz kenarı atar, kalanı etikete sığdırır.")
+        HStack {
+            Text("Kenar boşluğu")
+            Spacer()
+            TextField("", value: Binding(
+                get: { img.fitMarginMM },
+                set: { var copy = img; copy.fitMarginMM = max(0, $0); element.content = .image(copy) }
+            ), format: .number.precision(.fractionLength(0...1)))
+            .frame(width: 48)
+            .multilineTextAlignment(.trailing)
+            Text("mm")
+                .font(Theme.Typo.caption)
+                .foregroundStyle(Theme.textSecondary)
+        }
+        Text("Beyaz kenarı atar, 100×150'ye sığdırır. Gerekirse 90° sola çevir.")
             .font(Theme.Typo.caption)
             .foregroundStyle(Theme.textSecondary)
-        if let info = PDFPages.info(img.data, page: img.pageIndex) {
-            let page = PDFPlacement.Size(width: info.displayWidthMM, height: info.displayHeightMM)
-            let label = PDFPlacement.Size(width: model.document.widthMM, height: model.document.heightMM)
-            if PDFPlacement.prefersQuarterTurn(page: page, label: label), !img.quarterTurn {
-                Text("90° çevirmek etikete daha iyi oturur.")
-                    .font(Theme.Typo.caption)
-                    .foregroundStyle(Theme.textSecondary)
-            }
-        }
+    }
+
+    private func turnCargo(_ img: ImageContent, by delta: Int) {
+        var copy = img
+        copy.turnPDF(by: delta)
+        element.content = .image(copy)
     }
 }
 
@@ -384,7 +396,7 @@ struct LabelSetupForm: View {
                     .font(Theme.Typo.bodySemibold)
                     .foregroundStyle(Theme.textPrimary)
                 if LabelSizePreset.shipping(widthMM: model.document.widthMM, heightMM: model.document.heightMM) {
-                    Text("Kargo PDF'ini tuvale bırak. Sayfa etikete sığar.")
+                    Text("Kargo PDF veya görselini bırak. Kırpılır, gerekirse 90° sola döner, 100×150'ye sığar.")
                         .font(Theme.Typo.caption)
                         .foregroundStyle(Theme.textSecondary)
                 }

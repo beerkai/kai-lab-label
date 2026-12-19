@@ -32,7 +32,7 @@ jobs:
       - name: .app derle ve paketle
         run: |
           chmod +x scripts/bundle.sh scripts/screenshots.sh
-          scripts/bundle.sh "1.1.0" "${{ github.run_number }}"
+          scripts/bundle.sh "1.2.0" "${{ github.run_number }}"
 
       - name: Ekran görüntüleri
         run: scripts/screenshots.sh "$GITHUB_WORKSPACE/screenshots-out"
