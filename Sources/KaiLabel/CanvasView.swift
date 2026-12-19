@@ -57,7 +57,7 @@ struct CanvasView: View {
                         Text("Kargo etiketi")
                             .font(Theme.Typo.bodySemibold)
                             .foregroundStyle(Theme.textPrimary)
-                        Text("PDF veya görseli bırak. 100×150'ye hazırlanır.")
+                        Text("PDF veya görseli bırak. Kargo sekmesinde 100×140 hazırlanır.")
                             .font(Theme.Typo.caption)
                             .foregroundStyle(Theme.textSecondary)
                             .multilineTextAlignment(.center)

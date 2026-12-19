@@ -72,12 +72,12 @@ struct ContextBar: View {
 
     private var documentTitle: some View {
         HStack(spacing: Theme.Space.s6) {
-            Text(model.document.name)
+            Text(model.mode == .cargo ? (model.cargoLoaded ? model.cargoDocument.name : "Kargo") : model.document.name)
                 .font(Theme.Typo.sectionTitle)
                 .foregroundStyle(Theme.textPrimary)
                 .lineLimit(1)
                 .truncationMode(.tail)
-            Text("· \(fmt(model.document.widthMM))×\(fmt(model.document.heightMM)) mm")
+            Text("· \(fmt(model.mode == .cargo ? model.cargoDocument.widthMM : model.document.widthMM))×\(fmt(model.mode == .cargo ? model.cargoDocument.heightMM : model.document.heightMM)) mm")
                 .font(Theme.Typo.caption)
                 .foregroundStyle(Theme.textSecondary)
                 .lineLimit(1)

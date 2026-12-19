@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Hap (pill) şeklinde Bas | Tasarla anahtarı. Sistem segmented kontrolü DEĞİL. Kısayol: ⌘1 / ⌘2.
+/// Hap (pill) şeklinde Bas | Toplu | Kargo | Tasarla. Sistem segmented kontrolü değil.
 struct ModeSwitch: View {
     @Binding var mode: AppMode
 
@@ -16,7 +16,7 @@ struct ModeSwitch: View {
                         .foregroundStyle(selected ? Theme.textPrimary : Theme.textSecondary)
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
-                        .padding(.horizontal, Theme.Space.s16)
+                        .padding(.horizontal, Theme.Space.s12)
                         .padding(.vertical, Theme.Space.s6)
                         .background {
                             if selected {

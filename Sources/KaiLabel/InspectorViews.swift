@@ -226,7 +226,7 @@ extension ElementInspector {
                 .font(Theme.Typo.caption)
                 .foregroundStyle(Theme.textSecondary)
         }
-        Text("Beyaz kenarı atar, 100×150'ye sığdırır. Gerekirse 90° sola çevir.")
+        Text("Beyaz kenarı atar, etikete sığdırır. Gerekirse 90° sola çevir.")
             .font(Theme.Typo.caption)
             .foregroundStyle(Theme.textSecondary)
     }
@@ -396,7 +396,7 @@ struct LabelSetupForm: View {
                     .font(Theme.Typo.bodySemibold)
                     .foregroundStyle(Theme.textPrimary)
                 if LabelSizePreset.shipping(widthMM: model.document.widthMM, heightMM: model.document.heightMM) {
-                    Text("Kargo PDF veya görselini bırak. Kırpılır, gerekirse 90° sola döner, 100×150'ye sığar.")
+                    Text("Kargo PDF veya görselini bırak. Kargo sekmesinde 100×140'a hazırlanır.")
                         .font(Theme.Typo.caption)
                         .foregroundStyle(Theme.textSecondary)
                 }

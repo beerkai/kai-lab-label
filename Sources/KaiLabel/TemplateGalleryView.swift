@@ -36,6 +36,7 @@ struct TemplateGalleryView: View {
                 Spacer()
                 Menu {
                     Button("Yeni şablon") { model.newTemplate() }
+                    Button("Kargo") { model.mode = .cargo }
                     Button("Kargo etiketi · 100×150") { model.newCargoTemplate(.shipping100x150) }
                     Button("Kargo etiketi · 100×100") { model.newCargoTemplate(.shipping100x100) }
                     Button("Kargo PDF veya görsel seç…") { model.addCargoPDF() }

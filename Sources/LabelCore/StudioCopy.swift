@@ -3,7 +3,7 @@ import Foundation
 // MARK: - Sürüm
 
 public enum AppRelease {
-    public static let marketingVersion = "1.2.0"
+    public static let marketingVersion = "1.2.1"
     public static let repository = "beerkai/kai-lab-label"
     public static let releasesURL = URL(string: "https://github.com/beerkai/kai-lab-label/releases")!
 
@@ -69,6 +69,7 @@ public enum ShortcutCatalog {
         ShortcutItem(keys: "⌘1", action: "Bas", group: "Mod"),
         ShortcutItem(keys: "⌘2", action: "Tasarla", group: "Mod"),
         ShortcutItem(keys: "⌘3", action: "Toplu", group: "Mod"),
+        ShortcutItem(keys: "⌘4", action: "Kargo", group: "Mod"),
         ShortcutItem(keys: "⌘N", action: "Yeni etiket", group: "Dosya"),
         ShortcutItem(keys: "⌘O", action: "Aç", group: "Dosya"),
         ShortcutItem(keys: "⌘S", action: "Kaydet", group: "Dosya"),
@@ -135,6 +136,22 @@ public struct ReleaseCard: Equatable, Identifiable {
 
 public enum ReleaseStory {
     public static let cards: [ReleaseCard] = [
+        ReleaseCard(
+            version: "1.2.1",
+            title: "Kargo sekmesi",
+            points: [
+                "Kargo sekmesi: PDF veya görseli bırak, şablon listesine eklemeden yazdır.",
+                "Varsayılan ölçü 100×140 mm. 100×150 stokta boş etiket atlamaz.",
+                "Baskı türü direkt termal. Ribon gerekmez.",
+                "Kırpma, 90° sola, 2 mm pay ve eşik aynı kalır. 100×150 ve 100×100 seçilir."
+            ],
+            highlights: [
+                ReleaseHighlight(symbol: "shippingbox", title: "Kargo", line: "Bırak, 100×140 hazır."),
+                ReleaseHighlight(symbol: "thermometer.medium", title: "Direkt termal", line: "Ribonsuz, KI70."),
+                ReleaseHighlight(symbol: "crop", title: "Kırp", line: "Boş kenar gider, 2 mm kalır."),
+                ReleaseHighlight(symbol: "printer.fill", title: "Yazdır", line: "Kargo sekmesinden tek tuş.")
+            ]
+        ),
         ReleaseCard(
             version: "1.2.0",
             title: "Kargo çevirici",

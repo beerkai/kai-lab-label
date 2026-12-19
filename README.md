@@ -50,10 +50,10 @@ Design. Canvas, layers, and inspector.
 
 ### Özellikler
 
-- **Bas, Toplu, Tasarla.** Açılışta Bas. Toplu, satır satır ürün listesi basar. Tasarla, etiketin kendisini düzenler.
+- **Bas, Toplu, Kargo, Tasarla.** Açılışta Bas. Toplu, satır satır ürün listesi basar. Kargo, PDF bırakıp yazdırır. Tasarla, etiketin kendisini düzenler.
 - **Ürün kataloğu.** Ad, barkod ve gramaj. Bas ve Toplu formundan seçilir. CSV ve JSON.
 - **Logo ve görsel.** PNG, JPEG, SVG ve PDF. Eşik veya dithering ile 1-bit'e iner. PDF, 203 dpi'de vektörden çizilir.
-- **Kargo etiketi.** PDF veya görseli bırak. 100×150 mm seçilir, beyaz kenar kırpılır, yatay içerik 90° sola döner, 2 mm pay kalır. 100×100 mm de durur. Çok sayfa tek tek veya hepsi birden basılır.
+- **Kargo etiketi.** PDF veya görseli bırak. Kargo sekmesi açılır, 100×140 mm seçilir, baskı türü direkt termal olur, beyaz kenar kırpılır, yatay içerik 90° sola döner, 2 mm pay kalır. Şablon listesine kayıt düşmez. 100×150 mm ve 100×100 mm de durur. Çok sayfa tek tek veya hepsi birden basılır.
 - **Baskı türü.** Ribonlu veya direkt termal. PPLA'da değişince bir kez gönderilir.
 - **Şekiller.** Çizgi, dolu veya çerçeve dikdörtgen, köşe yarıçapı.
 - **Barkod ve QR.** Code 128, EAN-13, QR.
@@ -90,10 +90,10 @@ Xcode projesi yok. Swift Package Manager, Swift 5.9, macOS 14 SDK.
 ```bash
 swift test --filter LabelCoreTests
 swift build -c release
-scripts/bundle.sh 1.2.0 1
+scripts/bundle.sh 1.2.1 1
 ```
 
-`scripts/bundle.sh` universal (arm64 + x86_64) `.app` ve zip üretir. DMG için, paket hazırken `scripts/make-dmg.sh 1.2.0`. `LabelCore` testleri Linux'ta da çalışır. Uygulama hedefi AppKit istediği için macOS'ta derlenir. Her push'ta GitHub Actions aynı paketi üretir; `v*` etiketi bir Release açar.
+`scripts/bundle.sh` universal (arm64 + x86_64) `.app` ve zip üretir. DMG için, paket hazırken `scripts/make-dmg.sh 1.2.1`. `LabelCore` testleri Linux'ta da çalışır. Uygulama hedefi AppKit istediği için macOS'ta derlenir. Her push'ta GitHub Actions aynı paketi üretir; `v*` etiketi bir Release açar.
 
 ### Proje yapısı
 
@@ -116,10 +116,10 @@ Space Grotesk yazı tipi [SIL Open Font License](Resources/Fonts/OFL.txt) altın
 
 ### Features
 
-- **Print, Batch, Design.** The app opens on Print. Batch prints one row per product. Design edits the label itself.
+- **Print, Batch, Cargo, Design.** The app opens on Print. Batch prints one row per product. Cargo prints a dropped PDF. Design edits the label itself.
 - **Product catalog.** Name, barcode, and weight, chosen from Print and Batch. CSV and JSON.
 - **Logo and image.** PNG, JPEG, SVG, and PDF, reduced to 1-bit by threshold or dithering. A PDF is drawn from vectors at 203 dpi.
-- **Shipping label.** Drop a PDF or image. The app selects 100×150 mm, crops whitespace, rotates landscape content 90° counter-clockwise, and leaves a 2 mm margin. 100×100 mm remains available. Multiple pages print one by one or all at once.
+- **Shipping label.** Drop a PDF or image. The Cargo tab opens, selects 100×140 mm and direct thermal, crops whitespace, rotates landscape content 90° counter-clockwise, and leaves a 2 mm margin. Nothing is added to the template list. 100×150 mm and 100×100 mm remain available. Multiple pages print one by one or all at once.
 - **Print type.** Ribbon or direct thermal. On PPLA it is sent once, when it changes.
 - **Shapes.** Line, filled or framed rectangle, corner radius.
 - **Barcode and QR.** Code 128, EAN-13, QR.
@@ -156,10 +156,10 @@ There is no Xcode project. Swift Package Manager, Swift 5.9, macOS 14 SDK.
 ```bash
 swift test --filter LabelCoreTests
 swift build -c release
-scripts/bundle.sh 1.2.0 1
+scripts/bundle.sh 1.2.1 1
 ```
 
-`scripts/bundle.sh` produces a universal (arm64 + x86_64) `.app` and a zip. For a DMG, after the bundle exists, run `scripts/make-dmg.sh 1.2.0`. `LabelCore` tests also run on Linux. The app target needs AppKit, so it builds on macOS. GitHub Actions builds the same package on every push. A `v*` tag opens a Release.
+`scripts/bundle.sh` produces a universal (arm64 + x86_64) `.app` and a zip. For a DMG, after the bundle exists, run `scripts/make-dmg.sh 1.2.1`. `LabelCore` tests also run on Linux. The app target needs AppKit, so it builds on macOS. GitHub Actions builds the same package on every push. A `v*` tag opens a Release.
 
 ### Project structure
 

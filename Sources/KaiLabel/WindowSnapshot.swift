@@ -200,10 +200,16 @@ enum WindowSnapshot {
         model.snapshotPage = nil
         window.setContentSize(wideSize)
         window.center()
+        model.prepareCargoEmptySnapshot()
+        try await settle(700_000_000)
+        try write(window, to: dir.appendingPathComponent("kargo-bos.png"))
+        fputs("snapshot: wrote kargo-bos.png\n", stderr)
         model.prepareCargoSnapshot()
         try await settle(900_000_000)
         try write(window, to: dir.appendingPathComponent("kargo-etiket.png"))
         fputs("snapshot: wrote kargo-etiket.png\n", stderr)
+        try write(window, to: dir.appendingPathComponent("kargo.png"))
+        fputs("snapshot: wrote kargo.png\n", stderr)
         model.inspectorTab = "Etiket"
         model.selection = nil
         try await settle(500_000_000)

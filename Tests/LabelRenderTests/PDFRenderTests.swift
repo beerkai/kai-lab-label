@@ -13,6 +13,11 @@ final class PDFRenderTests: XCTestCase {
         let square = LabelDocument.cargoTemplate(.shipping100x100)
         XCTAssertEqual(square.widthDots, 799)
         XCTAssertEqual(square.heightDots, 799)
+        XCTAssertEqual(Units.dots(140, dpi: 203), 1119)
+        let drop = CargoConverter.emptyDocument()
+        XCTAssertEqual(drop.widthDots, 799)
+        XCTAssertEqual(drop.heightDots, 1119)
+        XCTAssertEqual(drop.printSettings.media, .directThermal)
     }
 
     /// İnce dolu dikdörtgen 203 dpi'de 1–2 dot kalır. 72 dpi'den büyütülseydi yaklaşık 3 dot olurdu.
