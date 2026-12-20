@@ -154,7 +154,8 @@ final class V100Tests: XCTestCase {
         XCTAssertTrue(AppRelease.isNewer("1.1.0", than: "1.0.1"))
         XCTAssertTrue(AppRelease.isNewer("1.2.0", than: "1.1.0"))
         XCTAssertTrue(AppRelease.isNewer("1.2.1", than: "1.2.0"))
-        XCTAssertEqual(AppRelease.marketingVersion, "1.2.1")
+        XCTAssertTrue(AppRelease.isNewer("1.2.2", than: "1.2.1"))
+        XCTAssertEqual(AppRelease.marketingVersion, "1.2.2")
     }
 
     func testShortcutsUseCommandRAndIncludeGroup() {
@@ -177,7 +178,7 @@ final class V100Tests: XCTestCase {
         XCTAssertEqual(CalibrationStep.allCases.map(\.title), ["Etiket boyu", "Boşluk", "Konum", "Koyuluk", "Gelişmiş"])
         XCTAssertEqual(OnboardingStory.steps.count, 4)
         XCTAssertEqual(OnboardingStory.steps.map(\.symbol), ["printer.fill", "square.and.pencil", "ruler", "folder.fill"])
-        XCTAssertEqual(ReleaseStory.cards.map(\.version), ["1.2.1", "1.2.0", "1.1.0", "1.0.1", "0.2.0", "0.1.6", "0.1.5", "0.1.4", "0.1.3", "0.1.2"])
+        XCTAssertEqual(ReleaseStory.cards.map(\.version), ["1.2.2", "1.2.1", "1.2.0", "1.1.0", "1.0.1", "0.2.0", "0.1.6", "0.1.5", "0.1.4", "0.1.3", "0.1.2"])
         let hero = try XCTUnwrap(ReleaseStory.cards.first)
         XCTAssertGreaterThanOrEqual(hero.highlights.count, 4)
         XCTAssertLessThanOrEqual(hero.highlights.count, 6)

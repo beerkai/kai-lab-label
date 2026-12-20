@@ -219,6 +219,16 @@ enum WindowSnapshot {
         try await settle(600_000_000)
         try write(window, to: dir.appendingPathComponent("konsol.png"))
         fputs("snapshot: wrote konsol.png\n", stderr)
+        model.showSnapshot(.consoleStop)
+        try await settle(600_000_000)
+        try write(window, to: dir.appendingPathComponent("konsol-koparma.png"))
+        fputs("snapshot: wrote konsol-koparma.png\n", stderr)
+        window.setContentSize(NSSize(width: 1280, height: 1040))
+        window.center()
+        model.prepareSettingsSnapshot()
+        try await settle(600_000_000)
+        try write(window, to: dir.appendingPathComponent("ayarlar-koparma.png"))
+        fputs("snapshot: wrote ayarlar-koparma.png\n", stderr)
         model.snapshotPage = nil
         model.mode = .print
         try await settle(300_000_000)

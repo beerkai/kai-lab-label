@@ -160,3 +160,20 @@ KI7 yazıcının E2PROM ayarıdır. Yanlış tür (ribon beklenirken ribon yok) 
 - [ ] 100×150 mm stokta bas. Boş etiket atlıyor mu? Barkod okunuyor mu?
 - [ ] 100×150 ve 100×100 ölçüleri hâlâ seçiliyor mu? Ribonlu'ya alınca KI71 gidiyor mu?
 - [ ] Bas sekmesine PDF bırakınca Kargo sekmesi açılıyor mu? Tasarla'da 50×50 tuvale logo PDF bırakmak eski gibi mi?
+
+## 17. v1.2.2 — Koparma konumu (gerçek yazıcı)
+
+PPLA `<STX>fxxx<CR>` durma noktası ve otomatik geri beslemedir (kılavuz 4. basım, A5). Varsayılan `f220`. Ayar kapalıyken komut gitmez. Açıkken her işin başındadır; EEPROM'a yazılmaz (A5). Aralık ve metrik kip birimi doğrulanacak. `<STX>Kf` Argox kılavuzunda yok.
+
+İlk kalibrasyon:
+
+- [ ] Yazıcıyı kapat. **FEED** basılı tutup aç → boşluk (gap) ölçümü / self-test. Etiket boyu ve gap'i not et.
+- [ ] Ayarlar veya yazıcı popover'ı → **Koparma konumu**. Önce **kapalı** bırak; bir etiket bas. Durma bugünkü gibi kafada mı?
+- [ ] Ayarı **aç**, mesafe **0 mm** (`f220`). **Test et** iki "TEAR TEST" basar. İlk etiket yine kafada durmalı.
+- [ ] Mesafeyi küçük adımlarla artır (0,1 mm arayüz; komut ~0,25 mm). Her adımda **Test et**. Baskıdan sonra boşluk çıtaya gelene kadar artır.
+- [ ] İkinci etiket kaymadan, baskı başlangıcından mı başlıyor? Kayma varsa değeri düşür veya yazıcıyı kapat-açıp `f220` dene (Konsol → **Durma noktası: varsayılan**).
+- [ ] Konsol: **Durma noktası: varsayılan**, **+10 mm**, **+1 inç** (`f320`, kılavuz örneği: 1 inç geri besleme). Yazıcı hata vermeden alıyor mu?
+
+Önerilen ilk saha değeri: ayar açık, **0 mm**, sonra 1 mm artırım. Çıta mesafesi kılavuzda yok.
+
+- Sonuç: `tearMM = ____`, ikinci etiket kayması = ____

@@ -79,19 +79,27 @@ public struct QueueShift: Codable, Equatable {
     public var horizontal: LabelHorizontalAlign
     /// `horizontal == .custom` iken etiketin sol kenarının kafa orijininden uzaklığı.
     public var customStartMM: Double
+    /// Koparma konumu. Kapalıyken `<STX>f` gönderilmez; mevcut durma aynı kalır.
+    public var tearEnabled: Bool
+    /// Baskıdan sonra ek besleme, mm. Yalnızca `tearEnabled` iken komuta çevrilir.
+    public var tearMM: Double
 
     public init(
         xMM: Double = 0,
         yMM: Double = 0,
         headWidthMM: Double = PrintPlacement.defaultHeadWidthMM,
         horizontal: LabelHorizontalAlign = .center,
-        customStartMM: Double = 0
+        customStartMM: Double = 0,
+        tearEnabled: Bool = false,
+        tearMM: Double = PPLAStopPosition.defaultMM
     ) {
         self.xMM = xMM
         self.yMM = yMM
         self.headWidthMM = headWidthMM
         self.horizontal = horizontal
         self.customStartMM = customStartMM
+        self.tearEnabled = tearEnabled
+        self.tearMM = PPLAStopPosition.clampMM(tearMM)
     }
 
     public var isDefaultPlacement: Bool {
@@ -99,6 +107,13 @@ public struct QueueShift: Codable, Equatable {
             && headWidthMM == PrintPlacement.defaultHeadWidthMM
             && horizontal == .center
             && customStartMM == 0
+            && !tearEnabled
+            && tearMM == PPLAStopPosition.defaultMM
+    }
+
+    /// Ayar açıksa `<STX>fxxx<CR>`. Kapalıysa `nil`.
+    public var stopCommand: Data? {
+        PPLAStopPosition.commandIfEnabled(enabled: tearEnabled, extraMM: tearMM)
     }
 
     /// Eski `shifted` testleri için. Baskı yolu bunu kullanmaz.
@@ -107,7 +122,7 @@ public struct QueueShift: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case xMM, yMM, headWidthMM, horizontal, customStartMM
+        case xMM, yMM, headWidthMM, horizontal, customStartMM, tearEnabled, tearMM
     }
 
     public init(from decoder: Decoder) throws {
@@ -117,7 +132,9 @@ public struct QueueShift: Codable, Equatable {
             yMM: try c.decodeIfPresent(Double.self, forKey: .yMM) ?? 0,
             headWidthMM: try c.decodeIfPresent(Double.self, forKey: .headWidthMM) ?? PrintPlacement.defaultHeadWidthMM,
             horizontal: try c.decodeIfPresent(LabelHorizontalAlign.self, forKey: .horizontal) ?? .center,
-            customStartMM: try c.decodeIfPresent(Double.self, forKey: .customStartMM) ?? 0
+            customStartMM: try c.decodeIfPresent(Double.self, forKey: .customStartMM) ?? 0,
+            tearEnabled: try c.decodeIfPresent(Bool.self, forKey: .tearEnabled) ?? false,
+            tearMM: try c.decodeIfPresent(Double.self, forKey: .tearMM) ?? PPLAStopPosition.defaultMM
         )
     }
 }

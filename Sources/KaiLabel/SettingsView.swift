@@ -6,47 +6,49 @@ struct SettingsView: View {
     @EnvironmentObject private var model: EditorModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s16) {
-            Text("Görünüm")
-                .font(Theme.Typo.panelTitle)
-                .foregroundStyle(Theme.textPrimary)
-            PillPicker(items: AppAppearance.allCases, selection: $model.appearance, title: \.title)
-            Text("Açık, koyu veya sistem ayarı. Etiket kâğıdı her iki modda da beyaz kalır.")
-                .font(Theme.Typo.caption)
-                .foregroundStyle(Theme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Text("Yazıcı dili")
-                .font(Theme.Typo.panelTitle)
-                .foregroundStyle(Theme.textPrimary)
-            PillPicker(items: PrinterLanguage.allCases, selection: $model.printerLanguage, title: \.title)
-            Text("Bitmap bu dille gider. Bu yazıcı PPLA (Ap4.04). Kuyruk adında PPLA veya PPLB varsa, siz seçene kadar o önerilir.")
-                .font(Theme.Typo.caption)
-                .foregroundStyle(Theme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Text("PPLA grafik")
-                .font(Theme.Typo.panelTitle)
-                .foregroundStyle(Theme.textPrimary)
-            PillPicker(items: PPLAImageFormat.allCases, selection: $model.pplaImageFormat, title: \.title)
-            Text("Varsayılan bitişik HEX. Bu yazıcıda normal Yazdır bu yolla basıldı. Eski V1–V4 denemeleri Konsol’da Gelişmiş / Teşhis altındadır.")
-                .font(Theme.Typo.caption)
-                .foregroundStyle(Theme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            PrintShiftFields()
-            Toggle("Yeni sürümü kontrol et", isOn: $model.checksForUpdates)
-                .toggleStyle(.checkbox)
-                .font(Theme.Typo.label)
-                .foregroundStyle(Theme.textPrimary)
-                .onChange(of: model.checksForUpdates) { _, on in
-                    if on { model.refreshUpdateOffer() } else { model.updateOffer = nil }
-                }
-            Text("GitHub’daki sürüme bakar. Özel depo veya ağ yoksa sessizce geçer.")
-                .font(Theme.Typo.caption)
-                .foregroundStyle(Theme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Space.s16) {
+                Text("Görünüm")
+                    .font(Theme.Typo.panelTitle)
+                    .foregroundStyle(Theme.textPrimary)
+                PillPicker(items: AppAppearance.allCases, selection: $model.appearance, title: \.title)
+                Text("Açık, koyu veya sistem ayarı. Etiket kâğıdı her iki modda da beyaz kalır.")
+                    .font(Theme.Typo.caption)
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Yazıcı dili")
+                    .font(Theme.Typo.panelTitle)
+                    .foregroundStyle(Theme.textPrimary)
+                PillPicker(items: PrinterLanguage.allCases, selection: $model.printerLanguage, title: \.title)
+                Text("Bitmap bu dille gider. Bu yazıcı PPLA (Ap4.04). Kuyruk adında PPLA veya PPLB varsa, siz seçene kadar o önerilir.")
+                    .font(Theme.Typo.caption)
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("PPLA grafik")
+                    .font(Theme.Typo.panelTitle)
+                    .foregroundStyle(Theme.textPrimary)
+                PillPicker(items: PPLAImageFormat.allCases, selection: $model.pplaImageFormat, title: \.title)
+                Text("Varsayılan bitişik HEX. Bu yazıcıda normal Yazdır bu yolla basıldı. Eski V1–V4 denemeleri Konsol’da Gelişmiş / Teşhis altındadır.")
+                    .font(Theme.Typo.caption)
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                PrintShiftFields()
+                Toggle("Yeni sürümü kontrol et", isOn: $model.checksForUpdates)
+                    .toggleStyle(.checkbox)
+                    .font(Theme.Typo.label)
+                    .foregroundStyle(Theme.textPrimary)
+                    .onChange(of: model.checksForUpdates) { _, on in
+                        if on { model.refreshUpdateOffer() } else { model.updateOffer = nil }
+                    }
+                Text("GitHub’daki sürüme bakar. Özel depo veya ağ yoksa sessizce geçer.")
+                    .font(Theme.Typo.caption)
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .padding(Theme.Space.s20)
         }
-        .padding(Theme.Space.s20)
-        .frame(width: 460, height: 840, alignment: .topLeading)
+        .frame(width: 460, height: 980, alignment: .topLeading)
         .background(Theme.background)
         .preferredColorScheme(model.appearance.colorScheme)
     }
@@ -102,6 +104,26 @@ struct PrintShiftFields: View {
             Toggle("Önizlemede kılavuz", isOn: $model.showShiftGuide)
                 .font(Theme.Typo.label)
                 .foregroundStyle(Theme.textPrimary)
+            Text("Koparma konumu")
+                .font(Theme.Typo.panelTitle)
+                .foregroundStyle(Theme.textPrimary)
+            Toggle("Açık", isOn: $model.tearEnabled)
+                .toggleStyle(.checkbox)
+                .font(Theme.Typo.label)
+                .foregroundStyle(Theme.textPrimary)
+            if model.tearEnabled {
+                HStack(alignment: .bottom, spacing: Theme.Space.s12) {
+                    shiftField("Mesafe", value: $model.tearMM, step: 0.1, range: PPLAStopPosition.minMM...PPLAStopPosition.maxMM, label: "Koparma konumu milimetre")
+                    Button("Test et") { model.printTearTest() }
+                        .buttonStyle(SecondaryButtonStyle())
+                        .disabled(model.selectedQueue == nil || model.isPrinting)
+                        .accessibilityLabel("Koparma testi, iki etiket")
+                }
+            }
+            Text("Baskıdan sonra etiketin boşluğu çıtaya gelene kadar artırın")
+                .font(Theme.Typo.caption)
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

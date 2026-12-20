@@ -1099,6 +1099,71 @@ final class LabelCoreTests: XCTestCase {
         XCTAssertFalse(graphic.starts(with: Data([0x02, 0x4B])))
     }
 
+    func testPPLAStopPositionOffLeavesJobUnchangedAndOnPrefixesCommand() throws {
+        var bitmap = MonoBitmap(width: 16, height: 8)
+        bitmap.set(x: 0, y: 0, black: true)
+        let setup = PPLAEncoder.Setup(widthDots: 16, heightDots: 8, gapDots: 24, density: 8, speed: 3)
+        let graphic = PPLAEncoder().job([(bitmap, 1)], setup: setup)
+        XCTAssertEqual(graphic, goldenPPLA16x8())
+
+        let off = QueueShift()
+        XCTAssertFalse(off.tearEnabled)
+        XCTAssertNil(off.stopCommand)
+        XCTAssertEqual(PPLAStopPosition.prefix(graphic, enabled: false, extraMM: 10), graphic)
+        XCTAssertEqual(PPLAStopPosition.prefix(graphic, enabled: off.tearEnabled, extraMM: off.tearMM), graphic)
+
+        let on = QueueShift(tearEnabled: true, tearMM: 25.4)
+        let command = try XCTUnwrap(on.stopCommand)
+        XCTAssertEqual(Array(command), [0x02, 0x66, 0x33, 0x32, 0x30, 0x0D])
+        let prefixed = PPLAStopPosition.prefix(graphic, enabled: true, extraMM: 25.4)
+        XCTAssertEqual(Data(prefixed.prefix(6)), command)
+        XCTAssertEqual(Data(prefixed.dropFirst(6)), graphic)
+        XCTAssertEqual(graphic, goldenPPLA16x8())
+
+        let withKI = PPLATransferSession.prefix(prefixed, with: PrintMedia.ribbon.pplaCommand)
+        XCTAssertEqual(Data(withKI.prefix(6)), PrintMedia.ribbon.pplaCommand)
+        XCTAssertEqual(Data(withKI.dropFirst(6).prefix(6)), command)
+        XCTAssertEqual(Data(withKI.dropFirst(12)), graphic)
+
+        XCTAssertEqual(Array(RawConsoleCommands.pplaStopDefault.utf8), Array(PPLAStopPosition.command(value: 220)))
+        XCTAssertEqual(Array(RawConsoleCommands.pplaStopPlus1Inch.utf8), [0x02, 0x66, 0x33, 0x32, 0x30, 0x0D])
+        XCTAssertEqual(Array(RawConsoleCommands.pplaStopPlus10mm.utf8), Array(PPLAStopPosition.command(extraMM: 10)))
+
+        let tear = TearTestPattern.pplaJob(shift: on)
+        XCTAssertEqual(Data(tear.prefix(6)), command)
+        XCTAssertTrue(String(decoding: tear, as: UTF8.self).contains("Q0001"))
+        XCTAssertEqual(String(decoding: tear, as: UTF8.self).components(separatedBy: "Q0001").count - 1, 2)
+    }
+
+    func testPPLAStopPositionMillimetreConversionAndLimits() throws {
+        XCTAssertEqual(PPLAStopPosition.commandValue(extraMM: 0), 220)
+        XCTAssertEqual(PPLAStopPosition.commandValue(extraMM: 25.4), 320)
+        XCTAssertEqual(PPLAStopPosition.commandValue(extraMM: 10), 259)
+        XCTAssertEqual(PPLAStopPosition.commandValue(extraMM: -4), 220)
+        XCTAssertEqual(PPLAStopPosition.commandValue(extraMM: 80), PPLAStopPosition.commandValue(extraMM: 50))
+        XCTAssertEqual(PPLAStopPosition.clampMM(80), 50)
+        XCTAssertEqual(PPLAStopPosition.clampMM(-1), 0)
+        XCTAssertEqual(PPLAStopPosition.clampMM(10.0), 10.0)
+        XCTAssertEqual(PPLAStopPosition.clampMM(10.1), 10.1)
+        XCTAssertLessThanOrEqual(PPLAStopPosition.commandValue(extraMM: 50), 999)
+        XCTAssertGreaterThanOrEqual(PPLAStopPosition.commandValue(extraMM: 0), 220)
+
+        XCTAssertEqual(Array(PPLAStopPosition.command(extraMM: 0)), [0x02, 0x66, 0x32, 0x32, 0x30, 0x0D])
+        XCTAssertEqual(Array(PPLAStopPosition.command(extraMM: 10)), [0x02, 0x66, 0x32, 0x35, 0x39, 0x0D])
+
+        let old = try JSONDecoder().decode(QueueShift.self, from: Data(#"{"xMM":23,"yMM":0}"#.utf8))
+        XCTAssertFalse(old.tearEnabled)
+        XCTAssertEqual(old.tearMM, 0)
+        XCTAssertNil(old.stopCommand)
+
+        var state = PrintState()
+        state.setShift(QueueShift(tearEnabled: true, tearMM: 10), for: "Argox")
+        XCTAssertEqual(state.shift(for: "Argox")?.tearEnabled, true)
+        XCTAssertEqual(state.shift(for: "Argox")?.tearMM, 10)
+        state.setShift(QueueShift(), for: "Argox")
+        XCTAssertNil(state.shift(for: "Argox"))
+    }
+
     func testPDFImportDefaultsAndShippingFit() throws {
         let pdf = Data("%PDF-1.4\n".utf8)
         let imported = ImageContent.imported(pdf)

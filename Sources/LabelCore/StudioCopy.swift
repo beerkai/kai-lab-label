@@ -3,7 +3,7 @@ import Foundation
 // MARK: - Sürüm
 
 public enum AppRelease {
-    public static let marketingVersion = "1.2.1"
+    public static let marketingVersion = "1.2.2"
     public static let repository = "beerkai/kai-lab-label"
     public static let releasesURL = URL(string: "https://github.com/beerkai/kai-lab-label/releases")!
 
@@ -136,6 +136,22 @@ public struct ReleaseCard: Equatable, Identifiable {
 
 public enum ReleaseStory {
     public static let cards: [ReleaseCard] = [
+        ReleaseCard(
+            version: "1.2.2",
+            title: "Koparma konumu",
+            points: [
+                "Kuyruk ayarı: baskıdan sonra etiket boşluğu çıtaya gelsin.",
+                "Kapalıyken komut gitmez; mevcut durma aynı kalır.",
+                "Açıkken PPLA işinin başına <STX>f eklenir. Test et iki etiket basar.",
+                "Konsolda durma noktası hazır komutları vardır."
+            ],
+            highlights: [
+                ReleaseHighlight(symbol: "scissors", title: "Koparma", line: "Boşluk çıtaya gelsin."),
+                ReleaseHighlight(symbol: "arrow.uturn.backward", title: "Geri besleme", line: "Sonraki etiket başa döner."),
+                ReleaseHighlight(symbol: "printer.fill", title: "Test et", line: "İki TEAR TEST etiketi."),
+                ReleaseHighlight(symbol: "terminal", title: "Konsol", line: "f220 ve +mm denenebilir.")
+            ]
+        ),
         ReleaseCard(
             version: "1.2.1",
             title: "Kargo sekmesi",
