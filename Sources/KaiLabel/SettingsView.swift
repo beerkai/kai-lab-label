@@ -58,7 +58,8 @@ struct SettingsView: View {
             }
         }
         }
-        .frame(width: 460, height: 980, alignment: .topLeading)
+        .frame(width: 460, alignment: .topLeading)
+        .frame(maxHeight: snapshotEmbed ? .infinity : 980, alignment: .topLeading)
         .background(Theme.background)
         .preferredColorScheme(model.appearance.colorScheme)
     }

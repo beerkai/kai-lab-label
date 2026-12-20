@@ -49,6 +49,7 @@ struct SnapshotStage: View {
             }
         case .settings:
             SettingsView()
+                .frame(maxHeight: 720)
         }
     }
 }
