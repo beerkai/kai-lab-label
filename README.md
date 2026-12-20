@@ -90,10 +90,10 @@ Xcode projesi yok. Swift Package Manager, Swift 5.9, macOS 14 SDK.
 ```bash
 swift test --filter LabelCoreTests
 swift build -c release
-scripts/bundle.sh 1.2.1 1
+scripts/bundle.sh 1.2.2 1
 ```
 
-`scripts/bundle.sh` universal (arm64 + x86_64) `.app` ve zip üretir. DMG için, paket hazırken `scripts/make-dmg.sh 1.2.1`. `LabelCore` testleri Linux'ta da çalışır. Uygulama hedefi AppKit istediği için macOS'ta derlenir. Her push'ta GitHub Actions aynı paketi üretir; `v*` etiketi bir Release açar.
+`scripts/bundle.sh` universal (arm64 + x86_64) `.app` ve zip üretir. DMG için, paket hazırken `scripts/make-dmg.sh 1.2.2`. `LabelCore` testleri Linux'ta da çalışır. Uygulama hedefi AppKit istediği için macOS'ta derlenir. Her push'ta GitHub Actions aynı paketi üretir; `v*` etiketi bir Release açar.
 
 ### Proje yapısı
 
@@ -156,10 +156,10 @@ There is no Xcode project. Swift Package Manager, Swift 5.9, macOS 14 SDK.
 ```bash
 swift test --filter LabelCoreTests
 swift build -c release
-scripts/bundle.sh 1.2.1 1
+scripts/bundle.sh 1.2.2 1
 ```
 
-`scripts/bundle.sh` produces a universal (arm64 + x86_64) `.app` and a zip. For a DMG, after the bundle exists, run `scripts/make-dmg.sh 1.2.1`. `LabelCore` tests also run on Linux. The app target needs AppKit, so it builds on macOS. GitHub Actions builds the same package on every push. A `v*` tag opens a Release.
+`scripts/bundle.sh` produces a universal (arm64 + x86_64) `.app` and a zip. For a DMG, after the bundle exists, run `scripts/make-dmg.sh 1.2.2`. `LabelCore` tests also run on Linux. The app target needs AppKit, so it builds on macOS. GitHub Actions builds the same package on every push. A `v*` tag opens a Release.
 
 ### Project structure
 

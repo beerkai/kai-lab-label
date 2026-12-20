@@ -45,3 +45,4 @@ Diğer: `U` (ayarları yazdır?), `xa` (otomatik boy algılama?) — doğrulanac
 | | Test deseni (GW) | |
 | | GW kutupluluğu | |
 | | CRLF / LF | |
+| | Koparma konumu (`<STX>f`) | |

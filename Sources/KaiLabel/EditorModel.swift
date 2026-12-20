@@ -88,6 +88,15 @@ final class EditorModel: ObservableObject {
     @Published var headWidthMM: Double = PrintPlacement.defaultHeadWidthMM { didSet { persistShift() } }
     @Published var horizontalAlign: LabelHorizontalAlign = .center { didSet { persistShift() } }
     @Published var customStartMM: Double = 0 { didSet { persistShift() } }
+    /// Koparma konumu. Kapalıyken PPLA işine `<STX>f` eklenmez.
+    @Published var tearEnabled: Bool = false { didSet { persistShift() } }
+    @Published var tearMM: Double = PPLAStopPosition.defaultMM {
+        didSet {
+            let clamped = PPLAStopPosition.clampMM(tearMM)
+            if tearMM != clamped { tearMM = clamped; return }
+            persistShift()
+        }
+    }
     @Published var showShiftGuide = false {
         didSet {
             guard !suppressShift else { return }
@@ -859,7 +868,20 @@ final class EditorModel: ObservableObject {
             PrinterQueue(name: "Canon_MF460_Series", isDefault: true)
         ]
         selectedQueue = "Canon_MF460_Series"
+        suppressShift = true
+        tearEnabled = true
+        tearMM = 10
+        suppressShift = false
         snapshotShowsPrinterPopover = true
+    }
+
+    /// Ayarlar ekran görüntüsü: koparma satırı açık görünsün.
+    func prepareSettingsSnapshot() {
+        suppressShift = true
+        tearEnabled = true
+        tearMM = 10
+        suppressShift = false
+        snapshotPage = .settings
     }
 
     func loadTestPattern() {
@@ -960,7 +982,9 @@ final class EditorModel: ObservableObject {
             yMM: printShiftYmm,
             headWidthMM: headWidthMM,
             horizontal: horizontalAlign,
-            customStartMM: customStartMM
+            customStartMM: customStartMM,
+            tearEnabled: tearEnabled,
+            tearMM: tearMM
         )
     }
 
@@ -978,6 +1002,8 @@ final class EditorModel: ObservableObject {
         headWidthMM = shift?.headWidthMM ?? PrintPlacement.defaultHeadWidthMM
         horizontalAlign = shift?.horizontal ?? .center
         customStartMM = shift?.customStartMM ?? 0
+        tearEnabled = shift?.tearEnabled ?? false
+        tearMM = shift?.tearMM ?? PPLAStopPosition.defaultMM
         suppressShift = false
     }
 
@@ -1306,12 +1332,14 @@ final class EditorModel: ObservableObject {
     }
 
     /// PPLB komut biçimi aynı kalır. PPLA'da KI, grafik indirmesinden önce ve yalnızca tür değişince eklenir.
+    /// `<STX>f` sistem düzeyidir, EEPROM'a yazılmaz; ayar açıkken her PPLA işine eklenir. KI varsa KI önde kalır, `f` onun ardındadır.
     private func encodeJob(_ labels: [(bitmap: MonoBitmap, copies: Int)], doc: LabelDocument, queue: String?) -> (data: Data, mediaToCommit: (String, PrintMedia)?) {
         switch printerLanguage {
         case .pplb:
             return (PPLBEncoder(settings: doc.printSettings).job(labels, setup: pplbSetup(doc)), nil)
         case .ppla:
-            let job = PPLAEncoder(imageFormat: pplaImageFormat).job(labels, setup: pplaSetup(doc))
+            var job = PPLAEncoder(imageFormat: pplaImageFormat).job(labels, setup: pplaSetup(doc))
+            job = PPLAStopPosition.prefix(job, enabled: tearEnabled, extraMM: tearMM)
             let media = doc.printSettings.media
             guard let queue else {
                 return (PPLATransferSession.prefix(job, with: media.pplaCommand), nil)
@@ -1589,6 +1617,43 @@ final class EditorModel: ObservableObject {
 
     /// Tasarla modundaki "Test baskısı": tek etiket.
     func printTest() { printCurrent(count: 1) }
+
+    /// İki "TEAR TEST" etiketi. İlkinde durma, ikinciden önce geri besleme görülsün.
+    func printTearTest() {
+        guard !isPrinting else { return }
+        guard let queue = selectedQueue else {
+            status = PrinterError.noPrinterSelected.localizedDescription
+            return
+        }
+        guard printerLanguage == .ppla else {
+            status = "Koparma testi PPLA ister"
+            return
+        }
+        let doc = document
+        let bitmap = TearTestPattern.bitmap(widthMM: doc.widthMM, heightMM: doc.heightMM, dpi: doc.dpi)
+        isPrinting = true
+        printProgress = (0, 2)
+        status = "Gönderiliyor…"
+        Task { [weak self] in
+            guard let self else { return }
+            defer {
+                self.isPrinting = false
+                self.printProgress = nil
+            }
+            let encoded = self.encodeJob([(bitmap, 1), (bitmap, 1)], doc: doc, queue: queue)
+            if VirtualPrinter.isVirtual(queue) {
+                if self.saveVirtual(encoded.data, firstLabel: bitmap, templateName: "koparma-test", dpi: doc.dpi, summary: "2 koparma testi") {
+                    self.commitMedia(encoded.mediaToCommit)
+                }
+                return
+            }
+            let accepted = await self.deliver(encoded.data, to: queue)
+            if accepted {
+                self.commitMedia(encoded.mediaToCommit)
+                self.status = "2 koparma testi gönderildi"
+            }
+        }
+    }
 
     /// Sanal yazıcı: PPLB baytlarını `.prn`, ilk etiketin 1-bit önizlemesini aynı adla `.png` olarak kaydeder, Finder'da gösterir.
     @discardableResult

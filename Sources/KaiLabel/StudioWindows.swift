@@ -4,7 +4,7 @@ import LabelCore
 enum SnapshotPage: String {
     case catalog, history
     case calLength, calGap, calOffset, calDensity, calAdvanced
-    case shortcuts, about, whatsNew, onboarding, dmg, console
+    case shortcuts, about, whatsNew, onboarding, dmg, console, consoleStop, settings
 }
 
 struct SnapshotStage: View {
@@ -43,6 +43,13 @@ struct SnapshotStage: View {
             StudioSheet(maxWidth: 720, fill: false) {
                 RawConsoleView(preset: 0)
             }
+        case .consoleStop:
+            StudioSheet(maxWidth: 720, fill: false) {
+                RawConsoleView(preset: RawConsoleView.presetIndex(titled: "Durma noktası: varsayılan"))
+            }
+        case .settings:
+            SettingsView()
+                .frame(maxHeight: 720)
         }
     }
 }
