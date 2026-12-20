@@ -49,8 +49,11 @@ public enum PPLAStopPosition {
     public static let unitMM = 0.254
 
     public static func clampMM(_ mm: Double) -> Double {
-        let stepped = (mm / stepMM).rounded() * stepMM
-        return min(maxMM, max(minMM, stepped))
+        // 0,1 mm adım. Tam sayı onda bir; `n * 0.1` kayan nokta artığı bırakmasın.
+        let tenths = Int((mm * 10).rounded())
+        let lo = Int((minMM * 10).rounded())
+        let hi = Int((maxMM * 10).rounded())
+        return Double(min(hi, max(lo, tenths))) / 10
     }
 
     /// Ek besleme (mm) → `xxx`. 0 mm → 220. 25,4 mm → 320.

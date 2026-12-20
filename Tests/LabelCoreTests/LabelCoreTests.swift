@@ -1141,10 +1141,13 @@ final class LabelCoreTests: XCTestCase {
         XCTAssertEqual(PPLAStopPosition.commandValue(extraMM: 10), 259)
         XCTAssertEqual(PPLAStopPosition.commandValue(extraMM: -4), 220)
         XCTAssertEqual(PPLAStopPosition.commandValue(extraMM: 80), PPLAStopPosition.commandValue(extraMM: 50))
-        XCTAssertEqual(PPLAStopPosition.clampMM(80), 50)
-        XCTAssertEqual(PPLAStopPosition.clampMM(-1), 0)
-        XCTAssertEqual(PPLAStopPosition.clampMM(10.0), 10.0)
-        XCTAssertEqual(PPLAStopPosition.clampMM(10.1), 10.1)
+        XCTAssertEqual(PPLAStopPosition.clampMM(80), 50, accuracy: 0.000_1)
+        XCTAssertEqual(PPLAStopPosition.clampMM(-1), 0, accuracy: 0.000_1)
+        XCTAssertEqual(PPLAStopPosition.clampMM(10.0), 10.0, accuracy: 0.000_1)
+        XCTAssertEqual(PPLAStopPosition.clampMM(10.1), 10.1, accuracy: 0.000_1)
+        XCTAssertEqual(PPLAStopPosition.clampMM(10.14), 10.1, accuracy: 0.000_1)
+        XCTAssertEqual(PPLAStopPosition.clampMM(10.16), 10.2, accuracy: 0.000_1)
+        XCTAssertEqual(PPLAStopPosition.commandValue(extraMM: 10.1), 260)
         XCTAssertLessThanOrEqual(PPLAStopPosition.commandValue(extraMM: 50), 999)
         XCTAssertGreaterThanOrEqual(PPLAStopPosition.commandValue(extraMM: 0), 220)
 
@@ -1153,13 +1156,13 @@ final class LabelCoreTests: XCTestCase {
 
         let old = try JSONDecoder().decode(QueueShift.self, from: Data(#"{"xMM":23,"yMM":0}"#.utf8))
         XCTAssertFalse(old.tearEnabled)
-        XCTAssertEqual(old.tearMM, 0)
+        XCTAssertEqual(old.tearMM, 0, accuracy: 0.000_1)
         XCTAssertNil(old.stopCommand)
 
         var state = PrintState()
         state.setShift(QueueShift(tearEnabled: true, tearMM: 10), for: "Argox")
         XCTAssertEqual(state.shift(for: "Argox")?.tearEnabled, true)
-        XCTAssertEqual(state.shift(for: "Argox")?.tearMM, 10)
+        XCTAssertEqual(state.shift(for: "Argox")?.tearMM ?? -1, 10, accuracy: 0.000_1)
         state.setShift(QueueShift(), for: "Argox")
         XCTAssertNil(state.shift(for: "Argox"))
     }
