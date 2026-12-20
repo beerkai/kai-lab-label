@@ -4,8 +4,10 @@ import LabelCore
 /// Ayarlar (⌘,): görünüm. Sistem Picker kullanılmaz; etiketler her zaman görünür.
 struct SettingsView: View {
     @EnvironmentObject private var model: EditorModel
+    @Environment(\.kaiSnapshotEmbed) private var snapshotEmbed
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.s16) {
                 Text("Görünüm")
@@ -33,6 +35,7 @@ struct SettingsView: View {
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 PrintShiftFields()
+                    .id("print-shift")
                 Toggle("Yeni sürümü kontrol et", isOn: $model.checksForUpdates)
                     .toggleStyle(.checkbox)
                     .font(Theme.Typo.label)
@@ -47,6 +50,13 @@ struct SettingsView: View {
                 Spacer(minLength: 0)
             }
             .padding(Theme.Space.s20)
+        }
+        .onAppear {
+            guard snapshotEmbed else { return }
+            DispatchQueue.main.async {
+                proxy.scrollTo("print-shift", anchor: .bottom)
+            }
+        }
         }
         .frame(width: 460, height: 980, alignment: .topLeading)
         .background(Theme.background)
