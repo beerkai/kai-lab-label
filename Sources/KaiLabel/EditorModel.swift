@@ -183,6 +183,11 @@ final class EditorModel: ObservableObject {
         LabelSizePreset.matching(widthMM: cargoDocument.widthMM, heightMM: cargoDocument.heightMM) ?? CargoConverter.defaultPreset
     }
 
+    /// Kargo sekmesinde kargo belgesi; diğerlerinde şablon. Koparma testi ve sütun yazısı bunu okur.
+    var activeDocument: LabelDocument {
+        ActivePrintDocument.resolve(cargoMode: mode == .cargo, document: document, cargoDocument: cargoDocument)
+    }
+
     // Önizleme
     @Published private(set) var preview: RenderOutput?
     @Published private(set) var renderError: String?
@@ -356,7 +361,7 @@ final class EditorModel: ObservableObject {
 
     func render() {
         do {
-            let doc = mode == .cargo ? cargoDocument : document
+            let doc = activeDocument
             preview = try renderer.render(doc, context: templateContext(counter: counterStart + previewIndex))
             renderError = preview?.warnings.isEmpty == false ? preview?.warnings.joined(separator: "\n") : nil
         } catch {
@@ -988,10 +993,11 @@ final class EditorModel: ObservableObject {
         )
     }
 
-    /// Kafa üzerindeki sol kenar, mm. Önizleme yazısı.
+    /// Kafa üzerindeki sol kenar, mm. Önizleme yazısı. Kargo sekmesinde kargo ölçüsü.
     var placementColumnMM: Double {
-        let dots = PrintPlacement.columnDots(labelWidthMM: document.widthMM, shift: currentShift, dpi: document.dpi)
-        return Units.mm(dots, dpi: document.dpi)
+        let doc = activeDocument
+        let dots = PrintPlacement.columnDots(labelWidthMM: doc.widthMM, shift: currentShift, dpi: doc.dpi)
+        return Units.mm(dots, dpi: doc.dpi)
     }
 
     private func loadShiftForSelectedQueue() {
@@ -1332,14 +1338,15 @@ final class EditorModel: ObservableObject {
     }
 
     /// PPLB komut biçimi aynı kalır. PPLA'da KI, grafik indirmesinden önce ve yalnızca tür değişince eklenir.
-    /// `<STX>f` sistem düzeyidir, EEPROM'a yazılmaz; ayar açıkken her PPLA işine eklenir. KI varsa KI önde kalır, `f` onun ardındadır.
+    /// Koparma açıkken kurulum bloğu ilk `FFFF<CR>` sonrasına, ilk `<STX>L<CR>` öncesine bir kez konur.
+    /// Kapalıyken PPLA işine ek komut gitmez. KI varsa işin en başında kalır.
     private func encodeJob(_ labels: [(bitmap: MonoBitmap, copies: Int)], doc: LabelDocument, queue: String?) -> (data: Data, mediaToCommit: (String, PrintMedia)?) {
         switch printerLanguage {
         case .pplb:
             return (PPLBEncoder(settings: doc.printSettings).job(labels, setup: pplbSetup(doc)), nil)
         case .ppla:
             var job = PPLAEncoder(imageFormat: pplaImageFormat).job(labels, setup: pplaSetup(doc))
-            job = PPLAStopPosition.prefix(job, enabled: tearEnabled, extraMM: tearMM)
+            job = PPLAStopPosition.prefix(job, enabled: tearEnabled, extraMM: tearMM, labelHeightMM: doc.heightMM)
             let media = doc.printSettings.media
             guard let queue else {
                 return (PPLATransferSession.prefix(job, with: media.pplaCommand), nil)
@@ -1629,7 +1636,7 @@ final class EditorModel: ObservableObject {
             status = "Koparma testi PPLA ister"
             return
         }
-        let doc = document
+        let doc = activeDocument
         let bitmap = TearTestPattern.bitmap(widthMM: doc.widthMM, heightMM: doc.heightMM, dpi: doc.dpi)
         isPrinting = true
         printProgress = (0, 2)
@@ -1681,7 +1688,7 @@ final class EditorModel: ObservableObject {
 
     /// Hata ayıklama: üretilen PPLB işini dosyaya kaydet (hex editörde incelemek için).
     func exportPRN() {
-        let doc = document
+        let doc = activeDocument
         guard let out = try? renderer.render(doc, context: templateContext(counter: counterStart)) else { return }
         let data = encodeJob([(out.mono, 1)], doc: doc, queue: nil).data
         let panel = NSSavePanel()
@@ -1707,7 +1714,7 @@ final class EditorModel: ObservableObject {
             data = Data(normalized.utf8)
         }
         if VirtualPrinter.isVirtual(queue) {
-            saveVirtual(data, firstLabel: nil, templateName: "konsol", dpi: document.dpi, summary: "Ham komut")
+            saveVirtual(data, firstLabel: nil, templateName: "konsol", dpi: activeDocument.dpi, summary: "Ham komut")
             return
         }
         isPrinting = true
@@ -2123,15 +2130,16 @@ final class EditorModel: ObservableObject {
             status = PrinterError.noPrinterSelected.localizedDescription
             return
         }
+        let source = activeDocument
         var pattern = CalibrationPattern.document(
-            widthMM: document.widthMM,
-            heightMM: document.heightMM,
-            gapMM: document.gapMM,
-            density: document.printSettings.density,
-            offsetXmm: document.printSettings.offsetXmm,
-            offsetYmm: document.printSettings.offsetYmm
+            widthMM: source.widthMM,
+            heightMM: source.heightMM,
+            gapMM: source.gapMM,
+            density: source.printSettings.density,
+            offsetXmm: source.printSettings.offsetXmm,
+            offsetYmm: source.printSettings.offsetYmm
         )
-        pattern.printSettings.media = document.printSettings.media
+        pattern.printSettings.media = source.printSettings.media
         isPrinting = true
         printProgress = (0, 1)
         status = "Kalibrasyon deseni…"

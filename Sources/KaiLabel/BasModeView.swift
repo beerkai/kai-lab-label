@@ -144,8 +144,8 @@ struct ShiftGuideOverlay: View {
 
     var body: some View {
         if model.showShiftGuide, let img = model.preview?.monoImage {
-            let dx = Units.dots(model.printShiftXmm, dpi: model.document.dpi)
-            let dy = Units.dots(model.printShiftYmm, dpi: model.document.dpi)
+            let dx = Units.dots(model.printShiftXmm, dpi: model.activeDocument.dpi)
+            let dy = Units.dots(model.printShiftYmm, dpi: model.activeDocument.dpi)
             GeometryReader { geo in
                 let sx = geo.size.width / CGFloat(max(img.width, 1))
                 let sy = geo.size.height / CGFloat(max(img.height, 1))

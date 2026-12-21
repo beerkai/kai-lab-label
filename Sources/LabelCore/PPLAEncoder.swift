@@ -123,6 +123,9 @@ public struct PPLAEncoder {
         let name = imageName
         var out = Data()
         if sendsGapSensor { out.append(system("e")) }
+        // Koparma kurulumu burada yok. Ayar açıkken `PPLAStopPosition` bloğu
+        // ilk `IAF…FFFF<CR>` sonrasına, ilk `<STX>L<CR>` öncesine bir kez konur.
+        // Kapalıyken bu iş bayt bayt aynı kalır.
         for label in labels {
             out.append(download(label.bitmap, name: name, topFirst: setup.topFirst))
             out.append(format(setup, copies: label.copies, name: name, graphic: true, box: false))

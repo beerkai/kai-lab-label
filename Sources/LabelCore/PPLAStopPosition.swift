@@ -14,14 +14,15 @@ import Foundation
 /// 320 − 220 = 100; örnek inç kipindeki 0,01 inç adımını gösterir.
 /// `f` maddesi birimi yazmaz. Datamax DPL `STX f` kökeni: inç/100 veya metrikte mm/10.
 /// Yazıcı `<STX>m` / `m` ile metrik kipe alınabilir. Bu uygulama `m` göndermez;
-/// mm → komut, inç kipindeki 0,01 inç kabulüyle yapılır. Metrik kip: doğrulanacak.
+/// mm → komut, inç kipindeki 0,01 inç kabulüyle yapılır. Ayar açıkken işe
+/// `<STX>n<CR>` eklenir; yazıcının önceki birim kipine güvenilmez.
 ///
 /// Aralık: üç ondalık hane (`xxx`). Alt/üst sınır kılavuzda yok — doğrulanacak.
 /// 220 altı geri beslemeyi kapatır. Üst sınır olarak üç hanenin tavanı 999 kullanılır.
 ///
 /// Kalıcılık: A5 girişine göre sistem düzeyi komutlar EEPROM'a yazılmaz;
 /// yazıcı yeniden açılınca veya ilgili başka komutla sıfırlanır. KI7 gibi
-/// sistem ayarı değildir. Bu yüzden ayar açıkken her işin başına eklenir.
+/// sistem ayarı değildir. Bu yüzden ayar açıkken her işe eklenir.
 /// OS-214 plus Ap4.04 üzerinde kalıcılık sahada doğrulanacak.
 ///
 /// Geri besleme otomatiktir: sonraki etiket biçimi gelince baskı başlangıcına döner.
@@ -31,6 +32,14 @@ import Foundation
 /// Argox PPLA 4. basımda `Kf` yoktur. Kullanılmaz.
 ///
 /// `<STX>Oxxxx` baskı başlangıcıdır (varsayılan 0220); durma noktası değildir.
+/// DPL/PPLA: `<STX>f` `<STX>O`'dan bağımsızdır ve etki için `f` değeri `O`'dan büyük olmalıdır.
+/// Ayar açıkken `O0220` açıkça yazılır.
+///
+/// Ayar açıkken, ilk grafik indirmesi (`IAF…FFFF<CR>`) bittikten ve ilk `<STX>L<CR>`
+/// gelmeden hemen önce bir kez:
+/// `<STX>n<CR><STX>O0220<CR><STX>Mxxxx<CR><STX>V0<CR><STX>c0000<CR><STX>fxxx<CR>`
+/// `Mxxxx` = min(9999, max(1200, round(etiketBoyuMM × 3 / 0,254))).
+/// Kapalıyken hiçbir ek komut gitmez; iş baytları aynı kalır.
 public enum PPLAStopPosition {
     /// Kılavuz varsayılanı. Ek besleme yokken durma, kafa hizasındaki taban.
     public static let baseValue = 220
@@ -47,6 +56,16 @@ public enum PPLAStopPosition {
 
     /// 0,01 inç = 0,254 mm. Yalnızca inç kipi kabulü.
     public static let unitMM = 0.254
+
+    /// `<STX>O0220<CR>` tabanı. `f` bundan büyük olmalı ki ek besleme işlesin.
+    public static let startOfPrintValue = 220
+    /// DPL/PPLA: en az 12,00 inç (`0,01 inç` biriminde 1200).
+    public static let minimumMaximumLabelLength = 1200
+    /// `Mxxxx` dört hanenin tavanı.
+    public static let maximumLabelLengthCap = 9999
+
+    /// İlk etiket biçimi: `<STX>L<CR>`.
+    private static let firstLabelMarker = Data([0x02, 0x4C, 0x0D])
 
     public static func clampMM(_ mm: Double) -> Double {
         // 0,1 mm adım. Tam sayı onda bir; `n * 0.1` kayan nokta artığı bırakmasın.
@@ -71,20 +90,115 @@ public enum PPLAStopPosition {
     public static func command(value: Int) -> Data {
         let clamped = min(maxValue, max(0, value))
         let digits = String(format: "%03d", clamped)
-        var data = Data([0x02])
-        data.append(contentsOf: "f\(digits)".utf8)
-        data.append(0x0D)
-        return data
+        return system("f\(digits)")
     }
 
-    /// Ayar kapalıysa `nil` (komut yok). Açıksa her işe giden baytlar.
+    /// Ayar kapalıysa `nil` (komut yok). Açıksa `<STX>fxxx<CR>`.
     public static func commandIfEnabled(enabled: Bool, extraMM: Double) -> Data? {
         enabled ? command(extraMM: extraMM) : nil
     }
 
-    /// Komutu işin başına koyar. Grafik baytlarına dokunmaz.
-    public static func prefix(_ job: Data, enabled: Bool, extraMM: Double) -> Data {
-        PPLATransferSession.prefix(job, with: commandIfEnabled(enabled: enabled, extraMM: extraMM))
+    /// `<STX>n<CR>` — inç kipi, 0,01 inç.
+    public static var imperialUnitsCommand: Data { system("n") }
+
+    /// `<STX>O0220<CR>` — baskı başlangıcı tabanı.
+    public static var startOfPrintCommand: Data { system("O0220") }
+
+    /// `<STX>V0<CR>` — normal koparma; kesici / dağıtıcı kapalı.
+    public static var tearOffModeCommand: Data { system("V0") }
+
+    /// `<STX>c0000<CR>` — boşluk / kenar algılama; sürekli kağıt boyu 0.
+    public static var gapSensingCommand: Data { system("c0000") }
+
+    /// Etiket boyunun 2,5–3 katı, en az 1200, tavan 9999. Birim 0,01 inç.
+    public static func maximumLabelLengthValue(labelHeightMM: Double) -> Int {
+        let raw = Int((labelHeightMM * 3.0 / unitMM).rounded())
+        return min(maximumLabelLengthCap, max(minimumMaximumLabelLength, raw))
+    }
+
+    /// `heightDots` → mm, sonra `maximumLabelLengthValue(labelHeightMM:)`.
+    public static func maximumLabelLengthValue(heightDots: Int, dpi: Int) -> Int {
+        maximumLabelLengthValue(labelHeightMM: Units.mm(heightDots, dpi: dpi))
+    }
+
+    /// `<STX>Mxxxx<CR>`.
+    public static func maximumLabelLengthCommand(labelHeightMM: Double) -> Data {
+        let digits = String(format: "%04d", maximumLabelLengthValue(labelHeightMM: labelHeightMM))
+        return system("M\(digits)")
+    }
+
+    public static func maximumLabelLengthCommand(heightDots: Int, dpi: Int) -> Data {
+        maximumLabelLengthCommand(labelHeightMM: Units.mm(heightDots, dpi: dpi))
+    }
+
+    /// Ayar açıkken ilk `<STX>L<CR>` öncesi kurulum. Kapalıysa boş.
+    public static func setupBlock(enabled: Bool, extraMM: Double, labelHeightMM: Double) -> Data {
+        guard enabled else { return Data() }
+        var data = Data()
+        data.append(imperialUnitsCommand)
+        data.append(startOfPrintCommand)
+        data.append(maximumLabelLengthCommand(labelHeightMM: labelHeightMM))
+        data.append(tearOffModeCommand)
+        data.append(gapSensingCommand)
+        data.append(command(extraMM: extraMM))
+        return data
+    }
+
+    public static func setupBlock(enabled: Bool, extraMM: Double, heightDots: Int, dpi: Int) -> Data {
+        setupBlock(enabled: enabled, extraMM: extraMM, labelHeightMM: Units.mm(heightDots, dpi: dpi))
+    }
+
+    /// Konsol kısayolu: `<STX>n<CR><STX>O0220<CR><STX>fxxx<CR>`.
+    public static func consoleSetup(extraMM: Double) -> Data {
+        consoleSetup(value: commandValue(extraMM: extraMM))
+    }
+
+    public static func consoleSetup(value: Int) -> Data {
+        var data = Data()
+        data.append(imperialUnitsCommand)
+        data.append(startOfPrintCommand)
+        data.append(command(value: value))
+        return data
+    }
+
+    /// Ayar kapalıysa iş aynı kalır. Açıksa kurulum bloğunu ilk `<STX>L<CR>` öncesine bir kez koyar.
+    /// Grafik indirmesine (`IAF…FFFF`) dokunmaz. `KI7n` bu işleve girmez; çağıran onu işin başına koyar.
+    public static func prefix(_ job: Data, enabled: Bool, extraMM: Double, labelHeightMM: Double) -> Data {
+        insertBeforeFirstLabel(job, setup: setupBlock(enabled: enabled, extraMM: extraMM, labelHeightMM: labelHeightMM))
+    }
+
+    public static func prefix(_ job: Data, enabled: Bool, extraMM: Double, heightDots: Int, dpi: Int) -> Data {
+        prefix(job, enabled: enabled, extraMM: extraMM, labelHeightMM: Units.mm(heightDots, dpi: dpi))
+    }
+
+    /// Kurulum bloğunu ilk `<STX>L<CR>` hemen öncesine yerleştirir. Blok boşsa iş aynı kalır.
+    public static func insertBeforeFirstLabel(_ job: Data, setup: Data) -> Data {
+        guard !setup.isEmpty else { return job }
+        guard let range = job.range(of: firstLabelMarker) else {
+            var out = job
+            out.append(setup)
+            return out
+        }
+        var out = Data()
+        out.reserveCapacity(job.count + setup.count)
+        out.append(job.subdata(in: job.startIndex..<range.lowerBound))
+        out.append(setup)
+        out.append(job.subdata(in: range.lowerBound..<job.endIndex))
+        return out
+    }
+
+    private static func system(_ body: String) -> Data {
+        var data = Data([0x02])
+        data.append(contentsOf: body.utf8)
+        data.append(0x0D)
+        return data
+    }
+}
+
+/// Kargo sekmesinde kargo belgesi; diğerlerinde şablon. Koparma testi ve sütun yazısı bunu kullanır.
+public enum ActivePrintDocument {
+    public static func resolve(cargoMode: Bool, document: LabelDocument, cargoDocument: LabelDocument) -> LabelDocument {
+        cargoMode ? cargoDocument : document
     }
 }
 
@@ -141,9 +255,26 @@ public enum TearTestPattern {
         }
         var job = PPLAEncoder().job([(bitmap, 1), (bitmap, 1)], setup: setup)
         if let shift {
-            job = PPLAStopPosition.prefix(job, enabled: shift.tearEnabled, extraMM: shift.tearMM)
+            job = PPLAStopPosition.prefix(
+                job,
+                enabled: shift.tearEnabled,
+                extraMM: shift.tearMM,
+                heightDots: setup.heightDots,
+                dpi: dpi
+            )
         }
         return job
+    }
+
+    /// Etkin belgenin ölçüsü, dpi ve boşluğu. Kargo koparma testi bunu kullanır.
+    public static func pplaJob(document: LabelDocument, shift: QueueShift? = nil) -> Data {
+        pplaJob(
+            widthMM: document.widthMM,
+            heightMM: document.heightMM,
+            dpi: document.dpi,
+            gapMM: document.gapMM,
+            shift: shift
+        )
     }
 }
 
