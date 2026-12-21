@@ -34,12 +34,12 @@ public enum RawConsoleCommands {
     /// PPLA yapılandırma dökümü: STX Z CR.
     public static let configPPLAZ = "\u{02}Z\r"
 
-    /// `<STX>f220<CR>`. Kılavuz varsayılanı; ek besleme yok.
-    public static let pplaStopDefault = String(decoding: PPLAStopPosition.command(value: PPLAStopPosition.baseValue), as: UTF8.self)
+    /// `<STX>n<CR><STX>O0220<CR><STX>f220<CR>`. İnç kipi, baskı tabanı, kılavuz varsayılanı.
+    public static let pplaStopDefault = String(decoding: PPLAStopPosition.consoleSetup(value: PPLAStopPosition.baseValue), as: UTF8.self)
 
-    /// `<STX>f259<CR>`. +10 mm (inç kipi, 0,01 inç). Metrik kip doğrulanacak.
-    public static let pplaStopPlus10mm = String(decoding: PPLAStopPosition.command(extraMM: 10), as: UTF8.self)
+    /// `<STX>n<CR><STX>O0220<CR><STX>f259<CR>`. +10 mm (inç kipi, 0,01 inç).
+    public static let pplaStopPlus10mm = String(decoding: PPLAStopPosition.consoleSetup(extraMM: 10), as: UTF8.self)
 
-    /// `<STX>f320<CR>`. Kılavuz örneği: sonraki biçimden önce 1 inç geri besleme.
-    public static let pplaStopPlus1Inch = String(decoding: PPLAStopPosition.command(value: 320), as: UTF8.self)
+    /// `<STX>n<CR><STX>O0220<CR><STX>f320<CR>`. Kılavuz örneği: sonraki biçimden önce 1 inç geri besleme.
+    public static let pplaStopPlus1Inch = String(decoding: PPLAStopPosition.consoleSetup(value: 320), as: UTF8.self)
 }

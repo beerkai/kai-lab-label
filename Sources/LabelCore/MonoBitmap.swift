@@ -79,7 +79,7 @@ public struct QueueShift: Codable, Equatable {
     public var horizontal: LabelHorizontalAlign
     /// `horizontal == .custom` iken etiketin sol kenarının kafa orijininden uzaklığı.
     public var customStartMM: Double
-    /// Koparma konumu. Kapalıyken `<STX>f` gönderilmez; mevcut durma aynı kalır.
+    /// Koparma konumu. Kapalıyken kurulum ve `<STX>f` gönderilmez; mevcut durma aynı kalır.
     public var tearEnabled: Bool
     /// Baskıdan sonra ek besleme, mm. Yalnızca `tearEnabled` iken komuta çevrilir.
     public var tearMM: Double
@@ -111,7 +111,7 @@ public struct QueueShift: Codable, Equatable {
             && tearMM == PPLAStopPosition.defaultMM
     }
 
-    /// Ayar açıksa `<STX>fxxx<CR>`. Kapalıysa `nil`.
+    /// Ayar açıksa `<STX>fxxx<CR>`. Kapalıysa `nil`. İş kurulumu `PPLAStopPosition.prefix` üretir.
     public var stopCommand: Data? {
         PPLAStopPosition.commandIfEnabled(enabled: tearEnabled, extraMM: tearMM)
     }

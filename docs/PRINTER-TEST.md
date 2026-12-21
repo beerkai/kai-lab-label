@@ -163,7 +163,7 @@ KI7 yazıcının E2PROM ayarıdır. Yanlış tür (ribon beklenirken ribon yok) 
 
 ## 17. v1.2.2 — Koparma konumu (gerçek yazıcı)
 
-PPLA `<STX>fxxx<CR>` durma noktası ve otomatik geri beslemedir (kılavuz 4. basım, A5). Varsayılan `f220`. Ayar kapalıyken komut gitmez. Açıkken her işin başındadır; EEPROM'a yazılmaz (A5). Aralık ve metrik kip birimi doğrulanacak. `<STX>Kf` Argox kılavuzunda yok.
+PPLA `<STX>fxxx<CR>` durma noktası ve otomatik geri beslemedir (kılavuz 4. basım, A5). Varsayılan `f220`. Ayar kapalıyken komut gitmez. Açıkken ilk grafik indirmesinden sonra, ilk `<STX>L<CR>` öncesinde bir kez `<STX>n<CR><STX>O0220<CR><STX>Mxxxx<CR><STX>V0<CR><STX>c0000<CR><STX>fxxx<CR>` gider; EEPROM'a yazılmaz (A5). Aralık doğrulanacak. `<STX>Kf` Argox kılavuzunda yok. Kargo sekmesinde **Test et** kargo ölçüsünü ve direkt termal (`KI70`) kullanır.
 
 İlk kalibrasyon:
 

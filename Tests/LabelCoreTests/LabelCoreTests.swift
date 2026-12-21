@@ -1109,28 +1109,47 @@ final class LabelCoreTests: XCTestCase {
         let off = QueueShift()
         XCTAssertFalse(off.tearEnabled)
         XCTAssertNil(off.stopCommand)
-        XCTAssertEqual(PPLAStopPosition.prefix(graphic, enabled: false, extraMM: 10), graphic)
-        XCTAssertEqual(PPLAStopPosition.prefix(graphic, enabled: off.tearEnabled, extraMM: off.tearMM), graphic)
+        XCTAssertEqual(PPLAStopPosition.prefix(graphic, enabled: false, extraMM: 10, labelHeightMM: 30), graphic)
+        XCTAssertEqual(PPLAStopPosition.prefix(graphic, enabled: off.tearEnabled, extraMM: off.tearMM, labelHeightMM: 30), graphic)
+        XCTAssertEqual(PPLAStopPosition.setupBlock(enabled: false, extraMM: 10, labelHeightMM: 30), Data())
 
         let on = QueueShift(tearEnabled: true, tearMM: 25.4)
         let command = try XCTUnwrap(on.stopCommand)
         XCTAssertEqual(Array(command), [0x02, 0x66, 0x33, 0x32, 0x30, 0x0D])
-        let prefixed = PPLAStopPosition.prefix(graphic, enabled: true, extraMM: 25.4)
-        XCTAssertEqual(Data(prefixed.prefix(6)), command)
-        XCTAssertEqual(Data(prefixed.dropFirst(6)), graphic)
+        let heightMM = Units.mm(8, dpi: 203)
+        let graphicTearSetup = PPLAStopPosition.setupBlock(enabled: true, extraMM: 25.4, labelHeightMM: heightMM)
+        let prefixed = PPLAStopPosition.prefix(graphic, enabled: true, extraMM: 25.4, heightDots: 8, dpi: 203)
         XCTAssertEqual(graphic, goldenPPLA16x8())
+        XCTAssertTrue(prefixed.starts(with: Data("\u{02}IAFKLBL\r".utf8)))
+        XCTAssertFalse(prefixed.starts(with: command))
+        let terminator = Data("FFFF\r".utf8)
+        let labelStart = Data([0x02, 0x4C, 0x0D])
+        let ffff = try XCTUnwrap(prefixed.range(of: terminator))
+        let firstL = try XCTUnwrap(prefixed.range(of: labelStart))
+        XCTAssertEqual(Data(prefixed[ffff.upperBound..<firstL.lowerBound]), graphicTearSetup)
+        XCTAssertEqual(Data(prefixed.suffix(from: firstL.lowerBound)), Data(graphic.suffix(from: graphic.range(of: labelStart)!.lowerBound)))
+        XCTAssertEqual(prefixed.count, graphic.count + graphicTearSetup.count)
 
         let withKI = PPLATransferSession.prefix(prefixed, with: PrintMedia.ribbon.pplaCommand)
         XCTAssertEqual(Data(withKI.prefix(6)), PrintMedia.ribbon.pplaCommand)
-        XCTAssertEqual(Data(withKI.dropFirst(6).prefix(6)), command)
-        XCTAssertEqual(Data(withKI.dropFirst(12)), graphic)
+        XCTAssertEqual(Data(withKI.dropFirst(6)), prefixed)
+        XCTAssertEqual(Data(withKI.dropFirst(6).prefix(Data("\u{02}IAFKLBL\r".utf8).count)), Data("\u{02}IAFKLBL\r".utf8))
 
-        XCTAssertEqual(Array(RawConsoleCommands.pplaStopDefault.utf8), Array(PPLAStopPosition.command(value: 220)))
-        XCTAssertEqual(Array(RawConsoleCommands.pplaStopPlus1Inch.utf8), [0x02, 0x66, 0x33, 0x32, 0x30, 0x0D])
-        XCTAssertEqual(Array(RawConsoleCommands.pplaStopPlus10mm.utf8), Array(PPLAStopPosition.command(extraMM: 10)))
+        XCTAssertEqual(Array(RawConsoleCommands.pplaStopDefault.utf8), Array(PPLAStopPosition.consoleSetup(value: 220)))
+        XCTAssertEqual(Array(RawConsoleCommands.pplaStopPlus1Inch.utf8), Array(PPLAStopPosition.consoleSetup(value: 320)))
+        XCTAssertEqual(Array(RawConsoleCommands.pplaStopPlus10mm.utf8), Array(PPLAStopPosition.consoleSetup(extraMM: 10)))
+        XCTAssertTrue(RawConsoleCommands.pplaStopDefault.contains("\u{02}n\r\u{02}O0220\r\u{02}f220\r"))
+        XCTAssertTrue(RawConsoleCommands.pplaStopPlus10mm.contains("\u{02}n\r\u{02}O0220\r\u{02}f259\r"))
+        XCTAssertTrue(RawConsoleCommands.pplaStopPlus1Inch.contains("\u{02}n\r\u{02}O0220\r\u{02}f320\r"))
 
         let tear = TearTestPattern.pplaJob(shift: on)
-        XCTAssertEqual(Data(tear.prefix(6)), command)
+        XCTAssertFalse(tear.starts(with: command))
+        XCTAssertTrue(tear.starts(with: Data("\u{02}IAFKLBL\r".utf8)))
+        let tearSetup = PPLAStopPosition.setupBlock(enabled: true, extraMM: 25.4, heightDots: TearTestPattern.bitmap().height, dpi: 203)
+        let tearFFFF = try XCTUnwrap(tear.range(of: terminator))
+        let tearL = try XCTUnwrap(tear.range(of: labelStart))
+        XCTAssertEqual(Data(tear[tearFFFF.upperBound..<tearL.lowerBound]), tearSetup)
+        XCTAssertEqual(tear.range(of: tearSetup, in: tearL.upperBound..<tear.endIndex), nil)
         XCTAssertTrue(String(decoding: tear, as: UTF8.self).contains("Q0001"))
         XCTAssertEqual(String(decoding: tear, as: UTF8.self).components(separatedBy: "Q0001").count - 1, 2)
     }
@@ -1165,6 +1184,204 @@ final class LabelCoreTests: XCTestCase {
         XCTAssertEqual(state.shift(for: "Argox")?.tearMM ?? -1, 10, accuracy: 0.000_1)
         state.setShift(QueueShift(), for: "Argox")
         XCTAssertNil(state.shift(for: "Argox"))
+    }
+
+    func testPPLATearOffDisabledLeavesGraphicJobByteIdentical() throws {
+        var bitmap = MonoBitmap(width: 16, height: 8)
+        bitmap.set(x: 0, y: 0, black: true)
+        let setup = PPLAEncoder.Setup(widthDots: 16, heightDots: 8, gapDots: 24, density: 8, speed: 3)
+        let graphic = PPLAEncoder().job([(bitmap, 1), (bitmap, 1)], setup: setup)
+        let off = PPLAStopPosition.prefix(graphic, enabled: false, extraMM: 20, labelHeightMM: 140)
+        XCTAssertEqual(off, graphic)
+        XCTAssertEqual(PPLAStopPosition.setupBlock(enabled: false, extraMM: 20, labelHeightMM: 140), Data())
+        XCTAssertNil(off.range(of: PPLAStopPosition.imperialUnitsCommand))
+        XCTAssertNil(off.range(of: PPLAStopPosition.startOfPrintCommand))
+        XCTAssertNil(off.range(of: PPLAStopPosition.tearOffModeCommand))
+        XCTAssertNil(off.range(of: PPLAStopPosition.gapSensingCommand))
+        XCTAssertFalse(String(decoding: off, as: UTF8.self).contains("M1200"))
+        let placedOff = TearTestPattern.pplaJob(shift: QueueShift())
+        XCTAssertEqual(placedOff, TearTestPattern.pplaJob(shift: QueueShift(tearEnabled: false, tearMM: 20)))
+        XCTAssertNil(placedOff.range(of: PPLAStopPosition.imperialUnitsCommand))
+        XCTAssertNil(placedOff.range(of: PPLAStopPosition.command(extraMM: 20)))
+    }
+
+    func testPPLATearOffSetupSitsOnceAfterDownloadBeforeFirstLabel() throws {
+        let bitmap = TearTestPattern.bitmap(widthMM: 100, heightMM: 140, dpi: 203)
+        let encoderSetup = PPLAEncoder.Setup(
+            widthDots: bitmap.width,
+            heightDots: bitmap.height,
+            gapDots: Units.dots(3, dpi: 203),
+            density: 8,
+            speed: 3
+        )
+        let graphic = PPLAEncoder().job([(bitmap, 1), (bitmap, 1)], setup: encoderSetup)
+        let extraMM = 5.0
+        let applied = PPLAStopPosition.prefix(graphic, enabled: true, extraMM: extraMM, labelHeightMM: 140)
+        let block = PPLAStopPosition.setupBlock(enabled: true, extraMM: extraMM, labelHeightMM: 140)
+        XCTAssertEqual(
+            Array(block),
+            Array(PPLAStopPosition.imperialUnitsCommand)
+                + Array(PPLAStopPosition.startOfPrintCommand)
+                + Array(PPLAStopPosition.maximumLabelLengthCommand(labelHeightMM: 140))
+                + Array(PPLAStopPosition.tearOffModeCommand)
+                + Array(PPLAStopPosition.gapSensingCommand)
+                + Array(PPLAStopPosition.command(extraMM: extraMM))
+        )
+        XCTAssertEqual(String(decoding: block, as: UTF8.self), "\u{02}n\r\u{02}O0220\r\u{02}M1654\r\u{02}V0\r\u{02}c0000\r\u{02}f240\r")
+
+        let terminator = Data("FFFF\r".utf8)
+        let labelStart = Data([0x02, 0x4C, 0x0D])
+        let firstFFFF = try XCTUnwrap(applied.range(of: terminator))
+        let firstL = try XCTUnwrap(applied.range(of: labelStart))
+        XCTAssertLessThan(firstFFFF.upperBound, firstL.lowerBound)
+        XCTAssertEqual(Data(applied[firstFFFF.upperBound..<firstL.lowerBound]), block)
+        XCTAssertNil(applied.range(of: block, in: applied.startIndex..<firstFFFF.upperBound))
+        XCTAssertNil(applied.range(of: block, in: firstL.upperBound..<applied.endIndex))
+        XCTAssertEqual(countOccurrences(of: labelStart, in: applied), 2)
+        XCTAssertEqual(countOccurrences(of: block, in: applied), 1)
+
+        let withKI = PPLATransferSession.prefix(applied, with: PrintMedia.directThermal.pplaCommand)
+        XCTAssertEqual(Data(withKI.prefix(6)), PrintMedia.directThermal.pplaCommand)
+        XCTAssertEqual(Data(withKI.dropFirst(6)), applied)
+        XCTAssertFalse(withKI.starts(with: PrintMedia.ribbon.pplaCommand))
+
+        let tear = TearTestPattern.pplaJob(
+            widthMM: 100,
+            heightMM: 140,
+            shift: QueueShift(tearEnabled: true, tearMM: extraMM)
+        )
+        let tearBlock = PPLAStopPosition.setupBlock(
+            enabled: true,
+            extraMM: extraMM,
+            heightDots: bitmap.height,
+            dpi: 203
+        )
+        let tearFFFF = try XCTUnwrap(tear.range(of: terminator))
+        let tearL = try XCTUnwrap(tear.range(of: labelStart))
+        XCTAssertEqual(Data(tear[tearFFFF.upperBound..<tearL.lowerBound]), tearBlock)
+        XCTAssertEqual(countOccurrences(of: tearBlock, in: tear), 1)
+        XCTAssertTrue(tear.starts(with: Data("\u{02}IAFKLBL\r".utf8)))
+    }
+
+    func testPPLAMaximumLabelLengthForFieldHeights() {
+        XCTAssertEqual(PPLAStopPosition.maximumLabelLengthValue(labelHeightMM: 30), 1200)
+        XCTAssertEqual(PPLAStopPosition.maximumLabelLengthValue(labelHeightMM: 100), 1200)
+        XCTAssertEqual(PPLAStopPosition.maximumLabelLengthValue(labelHeightMM: 140), 1654)
+        XCTAssertEqual(PPLAStopPosition.maximumLabelLengthValue(labelHeightMM: 150), 1772)
+        XCTAssertEqual(PPLAStopPosition.maximumLabelLengthValue(labelHeightMM: 900), 9999)
+        XCTAssertEqual(
+            String(decoding: PPLAStopPosition.maximumLabelLengthCommand(labelHeightMM: 30), as: UTF8.self),
+            "\u{02}M1200\r"
+        )
+        XCTAssertEqual(
+            String(decoding: PPLAStopPosition.maximumLabelLengthCommand(labelHeightMM: 100), as: UTF8.self),
+            "\u{02}M1200\r"
+        )
+        XCTAssertEqual(
+            String(decoding: PPLAStopPosition.maximumLabelLengthCommand(labelHeightMM: 140), as: UTF8.self),
+            "\u{02}M1654\r"
+        )
+        XCTAssertEqual(
+            String(decoding: PPLAStopPosition.maximumLabelLengthCommand(labelHeightMM: 150), as: UTF8.self),
+            "\u{02}M1772\r"
+        )
+        XCTAssertEqual(
+            String(decoding: PPLAStopPosition.maximumLabelLengthCommand(labelHeightMM: 900), as: UTF8.self),
+            "\u{02}M9999\r"
+        )
+        XCTAssertEqual(
+            PPLAStopPosition.maximumLabelLengthValue(heightDots: Units.dots(150, dpi: 203), dpi: 203),
+            1772
+        )
+        XCTAssertGreaterThan(PPLAStopPosition.commandValue(extraMM: 5), PPLAStopPosition.startOfPrintValue)
+        XCTAssertEqual(PPLAStopPosition.commandValue(extraMM: 5), 240)
+        XCTAssertEqual(PPLAStopPosition.commandValue(extraMM: 20), 299)
+    }
+
+    func testCargoTearTestUsesCargoDocumentNotSampleRibbon() throws {
+        let sample = LabelDocument.sample()
+        XCTAssertEqual(sample.printSettings.media, .ribbon)
+        XCTAssertEqual(sample.widthMM, 100)
+        XCTAssertEqual(sample.heightMM, 50)
+
+        var cargo = CargoConverter.emptyDocument(preset: .shipping100x100)
+        cargo.printSettings.media = .directThermal
+        XCTAssertEqual(cargo.widthMM, 100)
+        XCTAssertEqual(cargo.heightMM, 100)
+        XCTAssertEqual(cargo.printSettings.media, .directThermal)
+
+        let active = ActivePrintDocument.resolve(cargoMode: true, document: sample, cargoDocument: cargo)
+        XCTAssertEqual(active.widthMM, cargo.widthMM)
+        XCTAssertEqual(active.heightMM, cargo.heightMM)
+        XCTAssertEqual(active.dpi, cargo.dpi)
+        XCTAssertEqual(active.printSettings.media, .directThermal)
+        XCTAssertNotEqual(active.printSettings.media, sample.printSettings.media)
+        XCTAssertNotEqual(active.heightMM, sample.heightMM)
+
+        let design = ActivePrintDocument.resolve(cargoMode: false, document: sample, cargoDocument: cargo)
+        XCTAssertEqual(design.printSettings.media, .ribbon)
+        XCTAssertEqual(design.heightMM, sample.heightMM)
+
+        let cargo140 = CargoConverter.emptyDocument(preset: .shipping100x140)
+        let active140 = ActivePrintDocument.resolve(cargoMode: true, document: sample, cargoDocument: cargo140)
+        XCTAssertEqual(active140.heightMM, 140)
+        XCTAssertEqual(active140.printSettings.media, .directThermal)
+
+        let shift = QueueShift(tearEnabled: true, tearMM: 5)
+        let bitmap = TearTestPattern.bitmap(widthMM: active.widthMM, heightMM: active.heightMM, dpi: active.dpi)
+        XCTAssertEqual(bitmap.width, Units.dots(100, dpi: 203))
+        XCTAssertEqual(bitmap.height, Units.dots(100, dpi: 203))
+        XCTAssertNotEqual(bitmap.height, Units.dots(sample.heightMM, dpi: sample.dpi))
+
+        var job = PPLAEncoder().job(
+            [(bitmap, 1), (bitmap, 1)],
+            setup: PPLAEncoder.Setup(
+                widthDots: bitmap.width,
+                heightDots: bitmap.height,
+                gapDots: active.gapDots,
+                density: active.printSettings.density,
+                speed: active.printSettings.speed
+            )
+        )
+        job = PPLAStopPosition.prefix(job, enabled: shift.tearEnabled, extraMM: shift.tearMM, labelHeightMM: active.heightMM)
+        job = PPLATransferSession.prefix(job, with: active.printSettings.media.pplaCommand)
+
+        XCTAssertEqual(Data(job.prefix(6)), PrintMedia.directThermal.pplaCommand)
+        XCTAssertNotEqual(Data(job.prefix(6)), PrintMedia.ribbon.pplaCommand)
+        XCTAssertEqual(Data(job.dropFirst(6).prefix(Data("\u{02}IAFKLBL\r".utf8).count)), Data("\u{02}IAFKLBL\r".utf8))
+
+        let block = PPLAStopPosition.setupBlock(enabled: true, extraMM: 5, labelHeightMM: 100)
+        XCTAssertTrue(String(decoding: block, as: UTF8.self).contains("M1200"))
+        let terminator = Data("FFFF\r".utf8)
+        let labelStart = Data([0x02, 0x4C, 0x0D])
+        let firstFFFF = try XCTUnwrap(job.range(of: terminator))
+        let firstL = try XCTUnwrap(job.range(of: labelStart))
+        XCTAssertEqual(Data(job[firstFFFF.upperBound..<firstL.lowerBound]), block)
+
+        let sampleWouldSend = PPLATransferSession.prefix(
+            TearTestPattern.pplaJob(document: sample, shift: shift),
+            with: sample.printSettings.media.pplaCommand
+        )
+        XCTAssertEqual(Data(sampleWouldSend.prefix(6)), PrintMedia.ribbon.pplaCommand)
+
+        let cargoJob = PPLATransferSession.prefix(
+            TearTestPattern.pplaJob(document: active140, shift: shift),
+            with: active140.printSettings.media.pplaCommand
+        )
+        XCTAssertEqual(Data(cargoJob.prefix(6)), PrintMedia.directThermal.pplaCommand)
+        XCTAssertTrue(String(decoding: cargoJob, as: UTF8.self).contains("M1654"))
+        XCTAssertNil(cargoJob.range(of: PrintMedia.ribbon.pplaCommand))
+    }
+
+    private func countOccurrences(of needle: Data, in haystack: Data) -> Int {
+        guard !needle.isEmpty else { return 0 }
+        var count = 0
+        var search = haystack.startIndex..<haystack.endIndex
+        while let found = haystack.range(of: needle, in: search) {
+            count += 1
+            search = found.upperBound..<haystack.endIndex
+        }
+        return count
     }
 
     func testPDFImportDefaultsAndShippingFit() throws {
